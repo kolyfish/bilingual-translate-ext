@@ -74,6 +74,9 @@ const PAGES = {
     <p id="p1">Browser extensions can read and modify the pages you visit every day.</p>
     <ul><li id="li1">Least privilege means asking only for what you actually need.</li></ul>
     <table><tr><td id="td1">Each table cell keeps its structure after the translation is inserted.</td></tr></table>
+    <ul><li id="chip1"><b>Solo recordings work well.</b> Clean takes of a single piano convert reliably. <div style="display:inline-block"><span>Source +2</span></div></li></ul>
+    <div id="mixed1">Reading a full mix is much harder for every transcription tool. <div style="display:inline-block">Pianolyze +1</div></div>
+    <ul><li id="nest1"><p id="nestp">Nested paragraphs inside a list item are translated exactly once.</p></li></ul>
     <p id="hidden1" style="visibility:hidden">This hidden paragraph should never be translated by the tool.</p>
     <p id="aria1" aria-hidden="true">This aria hidden paragraph should also be skipped entirely here.</p>
     <p id="zero" style="font-size:0">This paragraph hides itself with a zero font size trick.</p>
@@ -81,6 +84,12 @@ const PAGES = {
     <pre id="code1">const value = getSomethingFromTheServer(now) and more code here</pre>
     <div style="height:4000px"></div>
     <p id="far">This paragraph is far below the fold and loads lazily when scrolled into view.</p>
+  </body></html>`,
+  // 只有一段可見文字：翻完之後頁面完全安靜，才能證明「只有屬性變化」也會觸發重掃
+  'fold.test': `<!doctype html><html><body>
+    <p id="first">The first visible paragraph is translated right away after starting.</p>
+    <div id="fold1" aria-hidden="true"><p id="foldp">This folded summary paragraph appears only after expanding the panel.</p></div>
+    <div id="fade1" style="opacity:0"><p id="fadep">This paragraph fades in later through an inline style change only.</p></div>
   </body></html>`,
   'login.test': `<!doctype html><html><body>
     <p>Please sign in to continue to your account dashboard and settings.</p>
@@ -104,7 +113,7 @@ async function launch(extDir) {
     args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`]
   })
   // 只攔截測試網域，translate.googleapis.com 走真實網路
-  await context.route(/^https:\/\/(article\.test|login\.test|mybank\.test|www\.youtube\.com)\//, (route) => {
+  await context.route(/^https:\/\/(article\.test|fold\.test|login\.test|mybank\.test|www\.youtube\.com)\//, (route) => {
     const host = new URL(route.request().url()).hostname
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGES[host] })
   })
@@ -184,6 +193,22 @@ async function suiteB() {
     check('列表譯文放在 li 內部', (await page.locator('#li1 > .bt-zh').count()) === 1)
     check('表格譯文放在 td 內部（不破壞 tr）', (await page.locator('tr > .bt-zh').count()) === 0)
 
+    // 迴歸: Google AI 摘要那種「正文 + 行內 div chip」混排，舊版判成非葉節點整段漏翻
+    await page.waitForSelector('#chip1 > .bt-zh')
+    await page.waitForSelector('#mixed1 + .bt-zh')
+    const sent = await sw.evaluate(() => self.__calls)
+    const chipSent = sent.find((t) => t.startsWith('Solo recordings'))
+    check('正文旁有行內 div chip 的 li 也會翻', Boolean(chipSent))
+    check('chip 文字不混進送出的原文', Boolean(chipSent) && !/Source/.test(chipSent), chipSent)
+    check('正文旁有行內 div 的 div 也會翻', sent.some((t) => t.startsWith('Reading a full mix') && !/Pianolyze/.test(t)))
+    check('chip 本身太短不另外翻', !sent.some((t) => /^(Source|Pianolyze)/.test(t)))
+    await page.waitForSelector('#nestp + .bt-zh')
+    const sentAfter = await sw.evaluate(() => self.__calls)
+    const nestCalls = sentAfter.filter((t) => t.startsWith('Nested paragraphs')).length
+    // 注意: p 的譯文插在 p 後面，本來就是 li 的子節點，所以檢查 li 內「總共」只有一個譯文塊
+    const nestZh = await page.locator('#nest1 .bt-zh').count()
+    check('li > p 只翻一次（父元素不重複翻）', nestCalls === 1 && nestZh === 1, `calls=${nestCalls} zh=${nestZh}`)
+
     const style = (sel) =>
       page.locator(sel).evaluate((el) => {
         const cs = getComputedStyle(el)
@@ -224,6 +249,29 @@ async function suiteB() {
     check('還原後標記全部清除', (await page.locator('[data-bt-done]').count()) === 0)
     check('還原後徽章清空', (await badge(sw, url)) === '')
     check('還原後 <html> 上的外觀變數清除', (await page.evaluate(() => document.documentElement.getAttribute('style'))) in { null: 1, '': 1 })
+
+    // 迴歸: Google AI 摘要按「顯示更多」只拿掉 aria-hidden（屬性變化），舊版只聽 childList 不會重掃
+    const foldUrl = 'https://fold.test/'
+    const fold = await openPage(context, foldUrl)
+    // 在頁面主世界記錄最後一次 DOM 變化的時間，用來等「安靜超過一個節流週期」，排除其他譯文插入順便觸發重掃
+    await fold.evaluate(() => {
+      window.__lastMut = Date.now()
+      new MutationObserver(() => (window.__lastMut = Date.now())).observe(document.body, { childList: true, subtree: true, attributes: true })
+    })
+    const waitQuiet = () => fold.waitForFunction(() => Date.now() - window.__lastMut > 1200, null, { polling: 100 })
+    await toggle(sw, foldUrl)
+    await fold.waitForSelector('#first + .bt-zh')
+    await waitQuiet()
+    check('aria-hidden 折疊區先不翻', (await fold.locator('#foldp + .bt-zh').count()) === 0)
+    check('opacity:0 的段落先不翻', (await fold.locator('#fadep + .bt-zh').count()) === 0)
+    await fold.evaluate(() => document.getElementById('fold1').removeAttribute('aria-hidden'))
+    await fold.waitForSelector('#foldp + .bt-zh', { timeout: 5000 }).catch(() => null)
+    check('拿掉 aria-hidden 後（只有屬性變化）會補翻', (await fold.locator('#foldp + .bt-zh').count()) === 1)
+    await waitQuiet()
+    await fold.evaluate(() => (document.getElementById('fade1').style.opacity = '1'))
+    await fold.waitForSelector('#fadep + .bt-zh', { timeout: 5000 }).catch(() => null)
+    check('淡入（只改 style）後會補翻', (await fold.locator('#fadep + .bt-zh').count()) === 1)
+    await fold.close()
 
     console.log('\n— 彈窗 —')
     const extId = new URL(sw.url()).host

@@ -169,3 +169,11 @@ popup → storage.sync → onChanged → 外觀即時套用 / 位置重建 / You
   - 踩坑：`deploy-local.sh` 原本沒有排除新的 `packaging/`、`dist/`，會被一起部署進 Chrome 載入的資料夾；兩支腳本現在用同一套排除規則。
   - 踩坑：Windows 批次檔要 CRLF，打包時用 perl 轉換；`.command` 要保留執行權限，否則 Mac 點兩下打不開。
   - 驗證：在隔離的假家目錄跑 Mac 安裝程式（`open`、`pbcopy` 換成假的），兩次安裝（含覆蓋唯讀舊版）都成功；用 Chromium 載入裝出來的資料夾，SDK、設定、彈窗都正常。Windows 安裝程式沒有在 Windows 上實測。
+- 2026-11-17：v0.8.4，Google AI 摘要等頁面的段落正文沒翻。
+  - 原因：`isLeafBlock` 只要元素底下有任何 `div` 就判成「不是最內層」，交給子節點翻；但 Google AI 摘要的引用 chip（「Songscription +2」）是包在 `div` 裡的行內小元件，chip 太短不翻，正文就變成沒人翻。標題沒有 chip 所以正常。
+  - 改法：拿掉 `isLeafBlock`，改用 `ownText()` 取元素「自己的」文字（跳過區塊子孫與隱藏節點，行內元素照算）。有足夠英文就翻，送出的原文也用這份，chip 文字不會混進譯文；li > p 這種結構父元素自己沒文字，不會重複翻。
+  - 測試：e2e 加上 chip 混排的 li、混排的 div、li > p 只翻一次，共 104 項全過。
+  - 踩坑：測試一開始寫成檢查 `#nest1 > .bt-zh` 為 0，但 p 的譯文插在 p 後面本來就是 li 的子節點，要改成數 li 內總共的譯文塊。
+  - 同版再修：Google「全部」模式的 AI 摘要，按「顯示更多」後展開的段落不翻。實際在 Google 頁面量到：折疊區包在 `aria-hidden="true"` 裡（被 SKIP_SELECTOR 擋掉是對的），展開時 Google 只改屬性（aria-hidden 18 次、style 16 次、class 22 次），childList 只有 7 次，而且比屬性變化早結束；我們的 MutationObserver 只聽 childList，展開後不會重掃。改成也聽 `aria-hidden / hidden / inert / style / class`，仍走 500ms 節流。
+  - 測試：獨立的 `fold.test` 頁面，翻完第一段後等 DOM 安靜超過一個節流週期，再只改屬性。先用舊的監聽方式跑過，確認這 2 項會失敗，再換回新版通過（108 項全過）。
+  - 踩坑：第一次把這個測試放在 article.test，舊程式碼也會通過；同頁其他段落插入譯文的 childList 變化剛好順便觸發重掃，測試抓不到 bug。
