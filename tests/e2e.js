@@ -91,6 +91,10 @@ const PAGES = {
     <div id="fold1" aria-hidden="true"><p id="foldp">This folded summary paragraph appears only after expanding the panel.</p></div>
     <div id="fade1" style="opacity:0"><p id="fadep">This paragraph fades in later through an inline style change only.</p></div>
   </body></html>`,
+  // 仿 Udemy 這類播放器的字幕：同一個容器裡字幕元素一直被換掉，或原地改寫文字
+  'captions.test': `<!doctype html><html><body>
+    <div id="cap" style="display:flex;gap:8px"><div id="c1">The first caption line is shown on the video player now.</div></div>
+  </body></html>`,
   'login.test': `<!doctype html><html><body>
     <p>Please sign in to continue to your account dashboard and settings.</p>
     <input type="password">
@@ -113,7 +117,7 @@ async function launch(extDir) {
     args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`]
   })
   // 只攔截測試網域，translate.googleapis.com 走真實網路
-  await context.route(/^https:\/\/(article\.test|fold\.test|login\.test|mybank\.test|www\.youtube\.com)\//, (route) => {
+  await context.route(/^https:\/\/(article\.test|fold\.test|captions\.test|login\.test|mybank\.test|www\.youtube\.com)\//, (route) => {
     const host = new URL(route.request().url()).hostname
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGES[host] })
   })
@@ -272,6 +276,26 @@ async function suiteB() {
     await fold.waitForSelector('#fadep + .bt-zh', { timeout: 5000 }).catch(() => null)
     check('淡入（只改 style）後會補翻', (await fold.locator('#fadep + .bt-zh').count()) === 1)
     await fold.close()
+
+    // 迴歸: Udemy 字幕一直換句，譯文是插在旁邊的獨立節點，舊版不會清，畫面上堆滿舊句子
+    const capUrl = 'https://captions.test/'
+    const cap = await openPage(context, capUrl)
+    await toggle(sw, capUrl)
+    await cap.waitForSelector('#c1 + .bt-zh')
+    const capZh = () => cap.locator('#cap .bt-zh').allTextContents()
+    await cap.evaluate(() => {
+      document.getElementById('c1').remove()
+      const c2 = Object.assign(document.createElement('div'), { id: 'c2', textContent: 'The second caption line replaces the first one right away.' })
+      document.getElementById('cap').appendChild(c2)
+    })
+    await cap.waitForSelector('#c2 + .bt-zh', { timeout: 5000 }).catch(() => null)
+    const afterReplace = await capZh()
+    check('字幕元素被換掉後舊譯文清掉、只剩新句譯文', afterReplace.length === 1 && /second caption/.test(afterReplace[0]), JSON.stringify(afterReplace))
+    await cap.evaluate(() => (document.getElementById('c2').firstChild.data = 'The third caption line rewrites the same element in place.'))
+    await cap.waitForFunction(() => /測試譯文：The third/.test(document.querySelector('#cap').textContent), null, { timeout: 5000 }).catch(() => null)
+    const afterRewrite = await capZh()
+    check('原地改寫字幕文字後譯文跟著換、不重複', afterRewrite.length === 1 && /third caption/.test(afterRewrite[0]), JSON.stringify(afterRewrite))
+    await cap.close()
 
     console.log('\n— 彈窗 —')
     const extId = new URL(sw.url()).host

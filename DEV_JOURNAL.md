@@ -177,3 +177,8 @@ popup → storage.sync → onChanged → 外觀即時套用 / 位置重建 / You
   - 同版再修：Google「全部」模式的 AI 摘要，按「顯示更多」後展開的段落不翻。實際在 Google 頁面量到：折疊區包在 `aria-hidden="true"` 裡（被 SKIP_SELECTOR 擋掉是對的），展開時 Google 只改屬性（aria-hidden 18 次、style 16 次、class 22 次），childList 只有 7 次，而且比屬性變化早結束；我們的 MutationObserver 只聽 childList，展開後不會重掃。改成也聽 `aria-hidden / hidden / inert / style / class`，仍走 500ms 節流。
   - 測試：獨立的 `fold.test` 頁面，翻完第一段後等 DOM 安靜超過一個節流週期，再只改屬性。先用舊的監聽方式跑過，確認這 2 項會失敗，再換回新版通過（108 項全過）。
   - 踩坑：第一次把這個測試放在 article.test，舊程式碼也會通過；同頁其他段落插入譯文的 childList 變化剛好順便觸發重掃，測試抓不到 bug。
+- 2026-12-04：v0.8.5，Udemy 影片字幕的譯文一直堆疊，舊句子不會消失。
+  - 原因：網頁模式假設文字是靜態的。譯文是插在原文旁邊的獨立節點，播放器換句時把舊字幕元素移除（或原地改寫文字），我們的譯文節點沒人清，在 flex 容器裡一路排下去；原地改寫的元素又因為 DONE 標記不會重翻，中文還停在舊句。
+  - 改法：`rendered` 對應表記住「原文元素 → 譯文塊 + 翻譯當時的原文」，每次掃描先 `pruneStale()`：原文元素不在了就刪譯文；文字變了就刪譯文、清標記重翻。翻譯途中原文被改寫的結果直接丟掉。MutationObserver 加聽 `characterData`，抓原地改文字節點的情況。
+  - 測試：`captions.test` 模擬換掉字幕元素、原地改寫文字兩種情況；舊程式碼兩項都失敗（畫面殘留舊句譯文），新版 110 項全過。
+  - 沒驗證：真的 Udemy 播放器 DOM（需要登入課程），是照截圖的症狀推斷。

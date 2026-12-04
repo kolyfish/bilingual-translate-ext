@@ -51,8 +51,27 @@
     })
   }
 
+  /**
+   * 譯文塊與原文元素的對應：原文元素 → { div: 譯文塊, text: 翻譯當時的原文 }
+   *
+   * 決策: 譯文跟著原文的生命週期走，原文元素消失或文字變了，就把譯文清掉（文字變了再重翻）
+   * 原因: Udemy 這類播放器的字幕、即時更新的區塊會一直換掉或改寫原文元素；
+   *       譯文是插在旁邊的獨立節點，頁面不會幫我們移除，舊譯文就一路堆在畫面上
+   */
+  const rendered = new Map()
+
+  function pruneStale() {
+    for (const [el, rec] of rendered) {
+      if (el.isConnected && rec.div.isConnected && normalize(ownText(el)) === rec.text) continue
+      rec.div.remove()
+      rendered.delete(el)
+      // 還在頁面上的代表文字變了（或譯文被頁面移除），清掉標記讓這次掃描重新翻
+      if (el.isConnected) el.removeAttribute(DONE_ATTR)
+    }
+  }
+
   // 決策: above/below 只影響插入位置；INSIDE_TAGS 不論哪種都放在元素內部
-  function renderBlock(el, zh) {
+  function renderBlock(el, zh, text) {
     const div = document.createElement('div')
     div.className = 'bt-zh'
     div.textContent = zh
@@ -66,10 +85,12 @@
     } else {
       el.insertAdjacentElement(above ? 'beforebegin' : 'afterend', div)
     }
+    rendered.set(el, { div, text })
   }
 
   function scanPage(session) {
     if (session !== state.session || !state.io) return
+    pruneStale()
     for (const el of collectBlocks(document.body)) {
       el.setAttribute(DONE_ATTR, '1')
       state.io.observe(el)
@@ -77,6 +98,8 @@
   }
 
   function start(session) {
+    // 上一輪 stop() 已經把譯文節點全部移除，這裡只要清掉對應表
+    rendered.clear()
     // 決策: 只翻進入視窗附近（上下 300px）的段落，長頁面不會一次全部打 API
     state.io = new IntersectionObserver(
       (entries) => {
@@ -96,8 +119,14 @@
           enqueue(async () => {
             const zh = await translate(text)
             if (session !== state.session || !el.isConnected) return
+            // 翻譯期間原文被改寫（字幕換句）：丟掉這份舊譯文，清標記讓下一次掃描用新文字重翻
+            if (normalize(ownText(el)) !== text) {
+              el.removeAttribute(DONE_ATTR)
+              schedule(() => scanPage(session), THROTTLE_MS)
+              return
+            }
             if (zh) {
-              renderBlock(el, zh)
+              renderBlock(el, zh, text)
             } else {
               // 失敗時清掉標記，讓之後的掃描有機會重新觀察
               el.removeAttribute(DONE_ATTR)
@@ -119,6 +148,8 @@
     state.mo.observe(document.body, {
       childList: true,
       subtree: true,
+      // 注意: 有些播放器直接改字幕文字節點的內容（不換元素），要聽 characterData 才知道原文變了
+      characterData: true,
       attributes: true,
       attributeFilter: ['aria-hidden', 'hidden', 'inert', 'style', 'class']
     })
