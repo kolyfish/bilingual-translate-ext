@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # 決策: 固定版本；ubuntu-latest 換到 26.04 時 Playwright 1.58 還不支援，裝不了 Chromium
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
