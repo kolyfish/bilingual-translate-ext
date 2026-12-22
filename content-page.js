@@ -5,7 +5,7 @@
   const BT = window.BT
   // 注意: 每次點擊都會重新注入，已載入就不重複定義
   if (BT.page) return
-  const { DONE_ATTR, MAX_TEXT_CHARS, THROTTLE_MS, state, normalize, needsTranslation, enqueue, translate, schedule } = BT
+  const { MAX_TEXT_CHARS, THROTTLE_MS, state, normalize, needsTranslation, enqueue, translate, schedule } = BT
 
   const BLOCK_SELECTOR = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, dd, dt, figcaption, td, th'
   // 這些子孫是獨立區塊，文字由它們自己翻，不算進父元素
@@ -45,7 +45,7 @@
 
   function collectBlocks(root) {
     return [...root.querySelectorAll(`${BLOCK_SELECTOR}, div`)].filter((el) => {
-      if (el.hasAttribute(DONE_ATTR) || el.closest(SKIP_SELECTOR)) return false
+      if (state.done.has(el) || el.closest(SKIP_SELECTOR)) return false
       const text = normalize(ownText(el))
       return text.length <= MAX_TEXT_CHARS && needsTranslation(text)
     })
@@ -65,8 +65,8 @@
       if (el.isConnected && rec.div.isConnected && normalize(ownText(el)) === rec.text) continue
       rec.div.remove()
       rendered.delete(el)
-      // 還在頁面上的代表文字變了（或譯文被頁面移除），清掉標記讓這次掃描重新翻
-      if (el.isConnected) el.removeAttribute(DONE_ATTR)
+      // 還在頁面上的代表文字變了（或譯文被頁面移除），清掉紀錄讓這次掃描重新翻
+      if (el.isConnected) state.done.delete(el)
     }
   }
 
@@ -92,7 +92,7 @@
     if (session !== state.session || !state.io) return
     pruneStale()
     for (const el of collectBlocks(document.body)) {
-      el.setAttribute(DONE_ATTR, '1')
+      state.done.add(el)
       state.io.observe(el)
     }
   }
@@ -112,7 +112,7 @@
           // 資安: checkVisibility 抓不到 font-size:0、height:0 這類「看起來不存在」的文字，另外用實際尺寸擋
           const box = entry.boundingClientRect
           if (box.width < MIN_VISIBLE_PX || box.height < MIN_VISIBLE_PX || !el.checkVisibility(VISIBILITY_OPTIONS)) {
-            el.removeAttribute(DONE_ATTR)
+            state.done.delete(el)
             continue
           }
           const text = normalize(ownText(el))
@@ -121,15 +121,15 @@
             if (session !== state.session || !el.isConnected) return
             // 翻譯期間原文被改寫（字幕換句）：丟掉這份舊譯文，清標記讓下一次掃描用新文字重翻
             if (normalize(ownText(el)) !== text) {
-              el.removeAttribute(DONE_ATTR)
+              state.done.delete(el)
               schedule(() => scanPage(session), THROTTLE_MS)
               return
             }
             if (zh) {
               renderBlock(el, zh, text)
             } else {
-              // 失敗時清掉標記，讓之後的掃描有機會重新觀察
-              el.removeAttribute(DONE_ATTR)
+              // 失敗時清掉紀錄，讓之後的掃描有機會重新觀察
+              state.done.delete(el)
             }
           })
         }

@@ -159,7 +159,7 @@ async function suiteA() {
   try {
     const url = 'https://article.test/'
     const page = await openPage(context, url)
-    await sw.evaluate(() => chrome.storage.sync.set({ engine: 'gtx' }))
+    await sw.evaluate(() => BT_SETTINGS.saveTrusted({ engine: 'gtx' }))
     check('Google 模式未授權 → no-permission', (await toggle(sw, url)) === 'no-permission')
     check('徽章顯示 !', (await badge(sw, url)) === '!')
     check('未授權時不注入（頁面沒有譯文）', (await page.locator('.bt-zh').count()) === 0)
@@ -183,7 +183,7 @@ async function suiteB() {
       self.__calls.push(t)
       return `測試譯文：${t}`
     }
-    return chrome.storage.sync.set({ engine: 'gtx' })
+    return BT_SETTINGS.saveTrusted({ engine: 'gtx' })
   })
   const callCount = () => sw.evaluate(() => self.__calls.length)
   try {
@@ -252,10 +252,11 @@ async function suiteB() {
     await page.locator('#far').scrollIntoViewIfNeeded()
     await page.waitForSelector('#far + .bt-zh')
     check('捲動到段落後才翻譯', true)
+    check('翻譯中頁面元素上沒有 data-bt-* 標記（R6）', await page.evaluate(() =>
+      ![...document.querySelectorAll('*')].some((n) => [...n.attributes].some((a) => a.name.startsWith('data-bt')))))
 
     check('再觸發一次 → stopped', (await toggle(sw, url)) === 'stopped')
     check('還原後譯文全部移除', (await page.locator('.bt-zh').count()) === 0)
-    check('還原後標記全部清除', (await page.locator('[data-bt-done]').count()) === 0)
     check('還原後徽章清空', (await badge(sw, url)) === '')
     check('還原後 <html> 上的外觀變數清除', (await page.evaluate(() => document.documentElement.getAttribute('style'))) in { null: 1, '': 1 })
 
@@ -500,7 +501,7 @@ async function suiteB() {
     check('關閉後移除雙語框並恢復原生字幕', nativeRestored)
 
     console.log('\n— 本機引擎（Translator API）—')
-    await sw.evaluate(() => chrome.storage.sync.set({ engine: 'local' }))
+    await sw.evaluate(() => BT_SETTINGS.saveTrusted({ engine: 'local' }))
 
     // 沒裝假 API 時，看 Playwright 的 Chromium 是否自帶 Translator
     const plainUrl = 'https://article.test/?plain'
@@ -547,6 +548,22 @@ async function suiteB() {
     check('語言包已下載 → 直接 started，不再出現提示條', (await toggle(sw, localUrl)) === 'started')
     check('第二次沒有提示條', (await lp.locator('.bt-banner').count()) === 0)
     await toggle(sw, localUrl)
+
+    // R7: 內容腳本寫得到 storage.sync；就算把 sync 的引擎改成 Google，background 仍以 local 為準
+    const tampered = await sw.evaluate(async (target) => {
+      const tab = (await chrome.tabs.query({})).find((t) => t.url === target)
+      const [{ result }] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: async () => {
+          await chrome.storage.sync.set({ engine: 'gtx' })
+          return new Promise((resolve) => chrome.runtime.sendMessage({ type: 'translate', text: 'hello world test' }, resolve))
+        }
+      })
+      return result
+    }, localUrl)
+    check('內容腳本竄改 sync 引擎 → background 仍拒絕 engine-local（R7）', tampered?.error === 'engine-local', JSON.stringify(tampered))
+    check('竄改後彈窗與 background 讀到的仍是本機', (await sw.evaluate(() => BT_SETTINGS.loadTrusted())).engine === 'local')
+    await sw.evaluate(() => BT_SETTINGS.saveTrusted({ engine: 'local' }))
 
     const cancelUrl = 'https://article.test/?cancel'
     const cp = await openPage(context, cancelUrl)
@@ -597,7 +614,7 @@ async function suiteB() {
         },
         models: { retrieve: async () => ({ id: 'claude-opus-5-5' }) }
       })
-      return chrome.storage.sync.set({ engine: 'claude' })
+      return BT_SETTINGS.saveTrusted({ engine: 'claude' })
     })
     const claudeCount = () => sw.evaluate(() => self.__claudeReqs.length)
 
@@ -674,7 +691,7 @@ async function suiteB() {
     }))
     check('移除金鑰後兩個儲存區都清空', !left.claudeApiKey)
     await cp2.close()
-    await sw.evaluate(() => chrome.storage.sync.set({ engine: 'local' }))
+    await sw.evaluate(() => BT_SETTINGS.saveTrusted({ engine: 'local' }))
   } finally {
     await context.close()
   }

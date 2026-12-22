@@ -1,0 +1,55 @@
+name: 回報問題
+description: 翻譯沒出現、翻錯、字幕異常、彈窗出錯
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **安全漏洞請不要開公開 issue**，照 SECURITY.md「回報漏洞」私下回報。
+        貼網址或截圖前，請先確認裡面沒有個人資料、API 金鑰。
+  - type: input
+    id: version
+    attributes:
+      label: 擴充版本
+      description: chrome://extensions 卡片上的版本號
+      placeholder: 0.10.0
+    validations:
+      required: true
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome 版本與作業系統
+      placeholder: Chrome 157 / macOS 26
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: 翻譯引擎
+      options: [本機（Chrome Translator）, Claude, Google]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 發生在哪裡
+      options: [一般網頁, YouTube 影片, YouTube Shorts, 彈窗設定]
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: 可以重現的公開網址（選填）
+  - type: textarea
+    id: what
+    attributes:
+      label: 發生什麼事、你預期什麼
+      description: 工具列徽章顯示什麼（ON、!、✕、↓、$）也請寫上
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: 錯誤訊息（選填）
+      description: chrome://extensions → 擴充卡片 →「Service Worker」開 DevTools，貼 Console 裡 [bilingual] 開頭的行
+      render: text

@@ -93,6 +93,15 @@ lockLocalStorage()
 chrome.runtime.onStartup.addListener(lockLocalStorage)
 chrome.runtime.onInstalled.addListener(lockLocalStorage)
 
+// 遷移（R7）: v0.10.0 以前引擎與模型只存在 sync；升級時搬一份到 local，避免使用者被默默切回本機
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason !== 'update') return
+  const local = await chrome.storage.local.get(Settings.TRUSTED_KEYS)
+  if (local.engine !== undefined) return
+  const sync = await chrome.storage.sync.get(Settings.TRUSTED_KEYS)
+  await Settings.saveTrusted(sync)
+})
+
 /* ---------- Google 引擎 ---------- */
 
 async function translateGtx(text, sourceLang) {
@@ -367,7 +376,7 @@ async function toggleTab(tab) {
     // 資安: 已經在翻譯的分頁，再按一次就是要停止；停止不能被權限、金鑰或上限檢查擋住，
     //       否則使用者撤銷權限或移除金鑰後，頁面上的翻譯反而關不掉
     if (!runningTabs.has(tab.id)) {
-      const settings = await Settings.load()
+      const settings = await Settings.loadTrusted()
       if (await isDenied(tab.url)) {
         status = 'denied'
       } else {
@@ -419,7 +428,7 @@ const KNOWN_REJECTIONS = new Set([
 ])
 
 async function translateRemote(text, sender) {
-  const settings = await Settings.load()
+  const settings = await Settings.loadTrusted()
   // 資安: 本機模式保證不對外連線，就算有內容腳本送來請求（例如切換引擎前開的舊分頁）也拒絕
   const engine = REMOTE_ENGINES[settings.engine]
   if (!engine) throw new Error('engine-local')
@@ -492,7 +501,7 @@ function handleClaudeTest(msg, sender, sendResponse) {
   ;(async () => {
     const apiKey = await getClaudeKey()
     if (!apiKey) return 'no-key'
-    const settings = await Settings.load()
+    const settings = await Settings.loadTrusted()
     await claude.getClient(apiKey).models.retrieve(settings.claudeModel)
     return 'ok'
   })()

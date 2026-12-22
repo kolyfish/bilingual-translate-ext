@@ -1,19 +1,25 @@
 # 雙語對照翻譯（Chrome 擴充套件）· 開發說明書
 
-個人自用的 Chrome 擴充套件，類似「沉浸式翻譯」：
+[![test](https://github.com/kolyfish/bilingual-translate-ext/actions/workflows/test.yml/badge.svg)](https://github.com/kolyfish/bilingual-translate-ext/actions/workflows/test.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+開源的 Chrome 擴充套件，類似「沉浸式翻譯」，隱私優先：預設用 Chrome 內建的本機翻譯，文字不離開電腦。
 
 - **網頁雙語對照**：英文段落的上方或下方插入中文譯文，底色和字級可以調整
 - **YouTube 即時雙語字幕**：讀取英文 CC，在播放器上畫出「英文＋中文」雙語字幕框
 
 | 項目 | 內容 |
 |------|------|
-| 版本 | 0.9.0 |
+| 版本 | 0.10.0 |
 | 平台 | Google Chrome 138+（桌面版），開發環境為 Mac mini M4 + Chrome 157 |
 | 技術 | Manifest V3、原生 JavaScript、零第三方執行期依賴 |
 | 翻譯引擎 | **預設本機**：Chrome 內建 Translator API，文字不離開電腦；可改用 Claude（自己的 API 金鑰）或 Google gtx，都要手動授權 |
 | 第三方程式碼 | 只有 `vendor/anthropic-sdk.js`（官方 Anthropic SDK 1.3.0，打包成單一檔案，見 §4.4） |
 | 資安設計 | 見 [`SECURITY.md`](SECURITY.md) |
 | 設計決策與變更紀錄 | 見 [`DEV_JOURNAL.md`](DEV_JOURNAL.md) |
+| 架構互動導覽 | 用瀏覽器打開 [`docs/tutorial.html`](docs/tutorial.html) |
+| 參與開發 | 見 [`CONTRIBUTING.md`](CONTRIBUTING.md)，漏洞請私下回報（[`SECURITY.md`](SECURITY.md#回報漏洞)） |
+| 授權 | [MIT](LICENSE) |
 
 | 設定彈窗 | 深色模式 | 網頁對照 |
 |---|---|---|
@@ -242,15 +248,14 @@ popup → storage.sync → content-index onChanged
 
 ### 4.3 測試
 
-**單元測試**（黑名單、本機模式擋線上請求、訊息驗證、配額；不需安裝任何套件）
 ```bash
-node tests/unit-background.js
+npm ci --ignore-scripts && npx playwright install chromium   # 第一次
+npm test                                                      # unit + e2e
 ```
 
-**端對端測試**（99 項；需要 Playwright 和它附的 Chromium）
-```bash
-PLAYWRIGHT_PATH=/path/to/node_modules/playwright node tests/e2e.js
-```
+**單元測試** `npm run test:unit`（黑名單、本機模式擋線上請求、訊息驗證、配額、sync 被竄改；不需要瀏覽器）
+
+**端對端測試** `npm run test:e2e`（120 項；Playwright 附的 Chromium）。PR 與 push 到 main 時 GitHub Actions 會自動跑
 
 e2e 的做法：
 - 每次執行都把擴充複製到暫存目錄，**只改 manifest 權限**，其他程式碼跟正式版一樣。原因是自動化點不到工具列，也按不到權限對話框

@@ -67,7 +67,7 @@ function checkRadio(name, value) {
 for (const radio of document.querySelectorAll('input[name="engine"]')) {
   radio.addEventListener('change', () => {
     const engine = Settings.sanitize({ engine: radio.value }).engine
-    chrome.storage.sync.set({ engine })
+    Settings.saveTrusted({ engine })
     showEngine(engine)
   })
 }
@@ -109,7 +109,7 @@ $('claude-limit').addEventListener('change', async () => {
 
 for (const radio of document.querySelectorAll('input[name="claude-model"]')) {
   radio.addEventListener('change', () => {
-    chrome.storage.sync.set({ claudeModel: Settings.sanitize({ claudeModel: radio.value }).claudeModel })
+    Settings.saveTrusted({ claudeModel: radio.value })
   })
 }
 
@@ -268,7 +268,7 @@ $('save-denylist').addEventListener('click', async () => {
 $('font-scale').min = Settings.FONT_SCALE_MIN
 $('font-scale').max = Settings.FONT_SCALE_MAX
 
-Settings.load().then((settings) => {
+Settings.loadTrusted().then((settings) => {
   showEngine(settings.engine)
   checkRadio('claude-model', settings.claudeModel)
   checkRadio('position', settings.position)

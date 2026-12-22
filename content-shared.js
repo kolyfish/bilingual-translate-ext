@@ -19,6 +19,9 @@
   const state = {
     enabled: false,
     session: 0, // 每次 start/stop 遞增；舊的非同步任務比對不上就丟棄
+    // 資安: 已處理的段落記在擴充自己的 WeakSet，不在頁面元素上加 data-* 屬性（R6）
+    //       屬性網頁讀得到，可以拿來偵測擴充、甚至看出你翻了哪些段落
+    done: new WeakSet(),
     engine: 'local',
     sourceLang: 'auto', // 來源語言設定，'auto' 用 detectSource 判斷
     position: 'below', // 網頁譯文位置：'below' | 'above'
@@ -189,7 +192,6 @@
   }
 
   window.BT = {
-    DONE_ATTR: 'data-bt-done',
     MAX_TEXT_CHARS,
     THROTTLE_MS,
     state,

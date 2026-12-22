@@ -8,7 +8,7 @@
 
   const BT = window.BT
   const Settings = window.BT_SETTINGS
-  const { DONE_ATTR, state } = BT
+  const { state } = BT
   const isYouTube = location.hostname === 'www.youtube.com'
   // 決策: 外觀變數掛在 <html> 上，改顏色或字級時所有譯文即時生效，不用重建
   const root = document.documentElement
@@ -55,7 +55,7 @@
     if (isYouTube) BT.youtube.stop()
     removeBanner()
     document.querySelectorAll('.bt-zh').forEach((n) => n.remove())
-    document.querySelectorAll(`[${DONE_ATTR}]`).forEach((n) => n.removeAttribute(DONE_ATTR))
+    state.done = new WeakSet()
     Settings.clearFrom(root)
   }
 

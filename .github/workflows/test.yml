@@ -1,0 +1,27 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # 資安: --ignore-scripts，不讓依賴的 postinstall 在 CI 裡執行
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:unit
+      - run: npm run test:e2e
+      - name: innerHTML 檢查（插入頁面的內容只能用 textContent）
+        run: "! grep -n innerHTML background.js content-*.js settings.js popup.js"

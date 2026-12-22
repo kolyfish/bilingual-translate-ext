@@ -17,7 +17,7 @@ trap 'rm -rf "$STAGE"' EXIT
 RUNTIME_FILTERS=(
   --exclude '.git' --exclude '.gitignore' --exclude '._*' --exclude '.DS_Store'
   --exclude 'tests' --exclude 'docs' --exclude 'scripts' --exclude 'packaging' --exclude 'dist'
-  --exclude '*.md'
+  --exclude '*.md' --exclude 'node_modules' --exclude '.github' --exclude 'package.json' --exclude 'package-lock.json'
 )
 
 normalize_perms() {

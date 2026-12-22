@@ -70,6 +70,26 @@
 
   const load = async () => sanitize(await chrome.storage.sync.get(DEFAULTS))
 
+  /**
+   * 會影響「文字送不送出電腦、花多少錢」的設定，以 storage.local 那份為準（R7）
+   *
+   * 資安: storage.sync 內容腳本也能寫；萬一內容腳本被利用，只能改到 sync 那份副本，
+   *       background 實際用的引擎與模型讀 local（已鎖成 TRUSTED_CONTEXTS），改不到
+   * 決策: sync 仍保留一份副本，因為內容腳本要知道走本機還是送 background，而它讀不到 local
+   * 注意: 只能在 background 與彈窗呼叫；內容腳本呼叫 storage.local 會被拒
+   */
+  const TRUSTED_KEYS = ['engine', 'claudeModel']
+  async function loadTrusted() {
+    const [sync, local] = await Promise.all([chrome.storage.sync.get(DEFAULTS), chrome.storage.local.get(TRUSTED_KEYS)])
+    // local 沒有值時 sanitize 會退回本機引擎與預設模型，不會沿用 sync 的值
+    return sanitize({ ...sync, engine: local.engine, claudeModel: local.claudeModel })
+  }
+  function saveTrusted(values) {
+    const clean = sanitize(values)
+    const picked = Object.fromEntries(TRUSTED_KEYS.filter((k) => k in values).map((k) => [k, clean[k]]))
+    return Promise.all([chrome.storage.local.set(picked), chrome.storage.sync.set(picked)])
+  }
+
   // 資安: 不合法或超出範圍時夾到範圍內；不接受 0 或負數，避免上限形同虛設
   function sanitizeDailyLimit(value) {
     const n = value === undefined || value === null || value === '' ? NaN : Number(value)
@@ -127,6 +147,9 @@
     YT_SCALE_MAX,
     sanitize,
     load,
+    loadTrusted,
+    saveTrusted,
+    TRUSTED_KEYS,
     textColorFor,
     applyTo,
     clearFrom

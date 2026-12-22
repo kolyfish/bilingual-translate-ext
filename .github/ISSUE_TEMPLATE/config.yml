@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 回報安全漏洞（私下）
+    url: https://github.com/kolyfish/bilingual-translate-ext/security/advisories/new
+    about: 不要開公開 issue，用 GitHub 的私下回報

@@ -93,14 +93,14 @@ popup → storage.sync → onChanged → 外觀即時套用 / 位置重建 / You
 **目前技術債**：
 - 載入順序寫在兩個地方（manifest 與 `SCRIPT_FILES`），容易漏改。
 - YouTube 依賴 `.caption-visual-line` 等 DOM 選擇器，YouTube 改版就會壞。
-- e2e 需要手動指定 `PLAYWRIGHT_PATH`，沒有用 `package.json` 管理（刻意維持零依賴）。
+- 引擎與模型在 sync、local 各存一份（R7），寫入一律走 `Settings.saveTrusted()`，直接寫 sync 會造成兩邊不一致。
 - 沒有 icon 檔。
 - 每頁配額存在 service worker 記憶體裡，worker 被回收就歸零，是軟性上限。
 
 ## 變更紀錄
 - 2026-11-13：建立 MV3 骨架；實作網頁雙語對照（暗黃底）、YouTube 即時雙語字幕、彈窗開關。
 - 2026-11-13：架構調整。`content.js` 拆成 shared / page / youtube / index；設定改用 `storage.sync`，新增譯文上下位置；翻譯加 8 秒逾時與引擎登錄表。
-- 2026-11-13：專案搬到 `/Volumes/SSD 1T/IT/`，建立 git repo。
+- 2026-11-13：專案搬到外接 SSD，建立 git repo。
 - 2026-11-13：新增 `SECURITY.md` 資安重新規劃。
 - 2026-11-13：完成資安 Phase 1（v0.3.0）。拿掉 `<all_urls>`，改用 activeTab 按需注入；gtx 改為 optional 權限；加入黑名單、密碼欄位拒絕、訊息驗證、每頁配額、隱藏文字過濾；log 不印原文；拿掉全站自動翻譯。
 - 2026-11-13：v0.4.0。
@@ -189,3 +189,6 @@ popup → storage.sync → onChanged → 外觀即時套用 / 位置重建 / You
   - 決策：不用 LanguageDetector API，它也要下載模型、建立時一樣要使用者手勢；只要分英日韓中，看字元集就夠。
   - 測試：unit 補 Claude 提示、快取、Google `sl` 與不合法值；e2e 補 Shorts 播放器、日文字幕、本機日文語言包提示條，118 項全過；舊的 content-youtube.js 跑 Shorts 測試會失敗。
   - 沒驗證：真的 Shorts 頁面上的新版（要先在 chrome://extensions 重新載入）、真的 Translator API 日文語言包下載。
+- 2026-12-22：v0.10.0 開源（MIT）。加 `LICENSE`、`package.json`（Playwright 改成 devDependency，`npm test` 一鍵跑）、GitHub Actions、`CONTRIBUTING.md`、issue／PR 範本、`SECURITY.md` 私下回報管道。
+- 2026-12-22：資安 R6 —「已處理段落」從頁面屬性 `data-bt-done` 改記在 `WeakSet`，網頁看不到也讀不到；e2e 檢查翻譯中整頁沒有 `data-bt-*`。
+- 2026-12-22：資安 R7 — 引擎與模型改以 `storage.local`（鎖 `TRUSTED_CONTEXTS`）為準，sync 只當內容腳本讀的副本；內容腳本竄改 sync 也切不了 background 的引擎。升級時 `onInstalled` 把舊的 sync 值搬到 local。unit／e2e 各補竄改測試，e2e 120 項全過。

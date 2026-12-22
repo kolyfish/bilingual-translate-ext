@@ -1,0 +1,20 @@
+name: 功能建議
+description: 新功能、新語言、新網站支援
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解決什麼問題
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你想到的做法（選填）
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隱私
+      options:
+        - label: 這個功能不需要把頁面文字送到新的外部服務；如果需要，我在上面寫了理由

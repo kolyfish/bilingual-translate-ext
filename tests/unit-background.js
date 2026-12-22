@@ -29,6 +29,15 @@ function memoryArea(initial = {}) {
   }
 }
 const local = memoryArea({ denylistExtra: [] })
+
+// 模擬彈窗存設定：引擎與模型同時寫 local（background 以此為準）與 sync 副本
+function useSettings(obj) {
+  syncData = obj
+  for (const k of ['engine', 'claudeModel']) {
+    if (k in obj) local.store[k] = obj[k]
+    else delete local.store[k]
+  }
+}
 const session = memoryArea()
 
 // 假的 scripting：注入檔案不做事，呼叫 BT.toggle() 時回傳 nextToggleResult
@@ -143,24 +152,30 @@ function useFakeClaude(behavior = {}) {
   assert.equal((await call({ type: 'translate', text: 'hello world test' }, { id: 'self' })).error, 'invalid-request', '沒有 tab 應拒')
 
   // 預設引擎是本機：任何線上翻譯請求都要被拒，而且完全不能發出 fetch 或 Claude 請求
-  syncData = {}
+  useSettings({})
   fetchCalls = 0
   useFakeClaude()
   assert.equal((await call({ type: 'translate', text: 'hello world test' }, tabSender(1))).error, 'engine-local', '預設本機模式應拒絕線上請求')
-  syncData = { engine: 'whatever' }
+  useSettings({ engine: 'whatever' })
   assert.equal((await call({ type: 'translate', text: 'hello world test' }, tabSender(1))).error, 'engine-local', '引擎值不合法時應退回本機並拒絕')
   assert.equal(fetchCalls, 0, '本機模式下不能有任何對外連線')
   assert.equal(claudeRequests.length, 0, '本機模式下不能呼叫 Claude')
 
-  syncData = { engine: 'gtx' }
+  // R7: 內容腳本只能改 sync；sync 被改成 claude，但 local 仍是本機 → 一樣要拒絕
+  useSettings({})
+  syncData = { engine: 'claude', claudeModel: 'claude-opus-5-5' }
+  assert.equal((await call({ type: 'translate', text: 'hello world test' }, tabSender(1))).error, 'engine-local', 'sync 被竄改不能切換引擎')
+  assert.equal(fetchCalls + claudeRequests.length, 0, 'sync 被竄改時不能有任何對外連線')
+
+  useSettings({ engine: 'gtx' })
   granted = false
   assert.equal((await call({ type: 'translate', text: 'hello world test' }, tabSender(1))).error, 'no-permission', 'Google 模式沒權限應拒')
   granted = true
 
   // ---------- Claude ----------
-  syncData = { engine: 'claude' }
+  useSettings({ engine: 'claude' })
   assert.equal((await call({ type: 'translate', text: 'hello claude one' }, tabSender(3))).error, 'no-key', '沒有金鑰應拒')
-  assert.equal(await ctx.checkRemoteReady(await ctx.BT_SETTINGS.load()), 'no-key', '沒有金鑰時不該開始翻譯')
+  assert.equal(await ctx.checkRemoteReady(await ctx.BT_SETTINGS.loadTrusted()), 'no-key', '沒有金鑰時不該開始翻譯')
 
   session.store.claudeApiKey = 'sk-ant-test-session-key-0000000000'
   useFakeClaude()
@@ -185,14 +200,14 @@ function useFakeClaude(behavior = {}) {
   await call({ type: 'translate', text: texts[0] }, tabSender(4))
   assert.equal(claudeRequests.length, 1, '同引擎同模型的同一段要走快取')
 
-  syncData = { engine: 'claude', claudeModel: 'claude-haiku-5-5' }
+  useSettings({ engine: 'claude', claudeModel: 'claude-haiku-5-5' })
   useFakeClaude()
   await call({ type: 'translate', text: 'Haiku should translate this one.' }, tabSender(5))
   assert.equal(claudeRequests[0].model, 'claude-haiku-5-5', '可以切換到 Haiku')
   assert.equal(claudeRequests[0].fallbacks, undefined, 'Haiku 沒有伺服器端備援，不能送 fallbacks')
 
   // 來源語言可設定：指定日文時提示要寫明，快取也要分開
-  syncData = { engine: 'claude', sourceLang: 'ja' }
+  useSettings({ engine: 'claude', sourceLang: 'ja' })
   useFakeClaude()
   await call({ type: 'translate', text: texts[0] }, tabSender(5))
   assert.equal(claudeRequests.length, 1, '換來源語言後同一段不能拿舊快取')
@@ -200,12 +215,12 @@ function useFakeClaude(behavior = {}) {
 
   // Google：sl 參數跟著設定走；不合法的值退回 auto，不會被塞進網址
   for (const [sourceLang, expected] of [[undefined, 'sl=auto'], ['ja', 'sl=ja'], ['ko&tl=en', 'sl=auto']]) {
-    syncData = { engine: 'gtx', sourceLang }
+    useSettings({ engine: 'gtx', sourceLang })
     fetchUrls.length = 0
     await call({ type: 'translate', text: `gtx source ${sourceLang} test` }, tabSender(5))
     assert.ok(fetchUrls[0]?.includes(`${expected}&`), `Google 來源語言 ${sourceLang} → ${expected}，實際 ${fetchUrls[0]}`)
   }
-  syncData = { engine: 'claude', claudeModel: 'claude-haiku-5-5' }
+  useSettings({ engine: 'claude', claudeModel: 'claude-haiku-5-5' })
 
   useFakeClaude({ huge: 0 })
   assert.equal((await call({ type: 'translate', text: 'Short text that gets a huge reply.' }, tabSender(6))).error, 'translate-failed', '譯文長度異常要丟掉')
@@ -222,7 +237,7 @@ function useFakeClaude(behavior = {}) {
   delete session.store.claudeApiKey
   local.store.claudeApiKey = 'sk-ant-test-local-key-00000000000000'
   useFakeClaude()
-  syncData = { engine: 'claude' }
+  useSettings({ engine: 'claude' })
   assert.equal((await call({ type: 'translate', text: 'Remembered key in local storage.' }, tabSender(10))).ok, true, '勾「記住」時從 storage.local 讀金鑰')
 
   // ---------- 每日花費上限 ----------
@@ -264,7 +279,7 @@ function useFakeClaude(behavior = {}) {
   assert.equal(scriptingCalls.length, 0, '被拒的網站完全不注入')
 
   // 配額：第 501 次應被拒（前面每次都會因 fetch 失敗回 translate-failed，但會計數）
-  syncData = { engine: 'gtx' }
+  useSettings({ engine: 'gtx' })
   const quotaSender = tabSender(2)
   let last
   for (let i = 0; i < 501; i++) last = await call({ type: 'translate', text: `sentence number ${i}` }, quotaSender)
