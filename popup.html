@@ -26,6 +26,14 @@
       <label><input type="radio" name="engine" value="claude"><span>Claude</span></label>
       <label><input type="radio" name="engine" value="gtx"><span>Google</span></label>
     </fieldset>
+    <fieldset class="segmented small" aria-describedby="source-note">
+      <legend class="visually-hidden">來源語言</legend>
+      <label><input type="radio" name="source-lang" value="auto"><span>自動</span></label>
+      <label><input type="radio" name="source-lang" value="en"><span>英文</span></label>
+      <label><input type="radio" name="source-lang" value="ja"><span>日文</span></label>
+      <label><input type="radio" name="source-lang" value="ko"><span>韓文</span></label>
+    </fieldset>
+    <p id="source-note" class="note">來源語言：自動會依文字判斷英、日、韓文，全部翻成繁體中文</p>
     <p id="local-state" class="note"></p>
 
     <div id="claude-section" class="remote claude" hidden>

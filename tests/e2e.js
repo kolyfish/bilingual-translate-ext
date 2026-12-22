@@ -46,18 +46,19 @@ const EXT_B = buildCopy('b', (m) => {
 //       但「下載需要使用者手勢」這條規則照真的 API 實作，確保提示條的點擊流程正確
 fs.writeFileSync(
   path.join(EXT_B, 'fake-translator.js'),
-  `globalThis.__fake = globalThis.__fake || { availability: 'downloadable', calls: 0 }
+  `globalThis.__fake = globalThis.__fake || { ready: new Set(), calls: 0 }
 globalThis.Translator = {
-  availability: async () => __fake.availability,
+  availability: async (o) => (__fake.ready.has(o.sourceLanguage) ? 'available' : 'downloadable'),
   create: async (opts) => {
-    if (__fake.availability !== 'available') {
+    if (!__fake.ready.has(opts.sourceLanguage)) {
       if (!navigator.userActivation.isActive) throw new DOMException('需要使用者手勢', 'NotAllowedError')
       const monitor = new EventTarget()
       opts.monitor?.(monitor)
       for (const loaded of [0.25, 0.6, 1]) monitor.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded }))
-      __fake.availability = 'available'
+      __fake.ready.add(opts.sourceLanguage)
     }
-    return { translate: async (t) => { __fake.calls += 1; return '本機譯文：' + t } }
+    const tag = opts.sourceLanguage === 'en' ? '' : '[' + opts.sourceLanguage + ']'
+    return { translate: async (t) => { __fake.calls += 1; return '本機譯文：' + tag + t } }
   }
 }`
 )
@@ -95,6 +96,10 @@ const PAGES = {
   'captions.test': `<!doctype html><html><body>
     <div id="cap" style="display:flex;gap:8px"><div id="c1">The first caption line is shown on the video player now.</div></div>
   </body></html>`,
+  'ja.test': `<!doctype html><html><body>
+    <p id="en1">This English paragraph is translated with the English language pack.</p>
+    <p id="ja1">これは日本語の段落です。中国語に翻訳されるべきです。</p>
+  </body></html>`,
   'login.test': `<!doctype html><html><body>
     <p>Please sign in to continue to your account dashboard and settings.</p>
     <input type="password">
@@ -117,7 +122,7 @@ async function launch(extDir) {
     args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`]
   })
   // 只攔截測試網域，translate.googleapis.com 走真實網路
-  await context.route(/^https:\/\/(article\.test|fold\.test|captions\.test|login\.test|mybank\.test|www\.youtube\.com)\//, (route) => {
+  await context.route(/^https:\/\/(article\.test|fold\.test|ja\.test|captions\.test|login\.test|mybank\.test|www\.youtube\.com)\//, (route) => {
     const host = new URL(route.request().url()).hostname
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGES[host] })
   })
@@ -472,8 +477,25 @@ async function suiteB() {
     await yt.waitForFunction(() => document.querySelector('.bt-yt-box')?.hidden === true)
     check('字幕消失時雙語框隱藏', true)
 
+    // 迴歸: Shorts 用 #shorts-player，#movie_player 還在但是 0×0；舊版把框掛在 #movie_player，完全看不到
+    await yt.evaluate(() => {
+      document.getElementById('movie_player').style.display = 'none'
+      const p = document.createElement('div')
+      p.id = 'shorts-player'
+      p.className = 'html5-video-player'
+      p.style.cssText = 'position:relative;width:405px;height:720px;background:#000'
+      p.innerHTML =
+        '<div class="ytp-caption-window-container"><div class="caption-window"><span class="captions-text"><span class="caption-visual-line"><span class="ytp-caption-segment" style="font-size: 18px">いいえ、いりません。あと33番のタバコをください。</span></span></span></div></div>'
+      document.body.appendChild(p)
+    })
+    await yt.waitForFunction(() => /測試譯文：いいえ/.test(document.querySelector('#shorts-player > .bt-yt-box .bt-yt-zh')?.textContent || ''), null, { timeout: 5000 }).catch(() => null)
+    check('Shorts：雙語框掛在 #shorts-player 上', (await yt.locator('#shorts-player > .bt-yt-box').count()) === 1)
+    check('日文字幕也送去翻譯（來源語言自動）', /測試譯文：いいえ/.test((await yt.locator('#shorts-player .bt-yt-zh').textContent()) || ''))
+    check('Shorts 的原生字幕被隱藏', await yt.locator('#shorts-player').evaluate((el) => el.classList.contains('bt-yt-hide-native')))
+
     await sw.evaluate(() => chrome.storage.sync.set({ youtubeAuto: false }))
     await yt.waitForFunction(() => !document.querySelector('.bt-yt-box'))
+    check('關閉後 Shorts 也恢復原生字幕', !(await yt.locator('#shorts-player').evaluate((el) => el.classList.contains('bt-yt-hide-native'))))
     const nativeRestored = await yt.locator('#movie_player').evaluate((el) => !el.classList.contains('bt-yt-hide-native'))
     check('關閉後移除雙語框並恢復原生字幕', nativeRestored)
 
@@ -535,6 +557,24 @@ async function suiteB() {
     check('按取消後提示條消失、沒有譯文', (await cp.locator('.bt-zh').count()) === 0)
     await cp.waitForFunction(() => true)
     check('按取消後徽章清空', (await badge(sw, cancelUrl)) === '')
+
+    // 本機引擎 + 日文：英文語言包先下載，遇到日文段落再跳「日文」語言包的提示條
+    const jaUrl = 'https://ja.test/'
+    const jp = await openPage(context, jaUrl)
+    await injectFake(jaUrl)
+    check('日文頁：英文語言包未下載 → needs-download', (await toggle(sw, jaUrl)) === 'needs-download')
+    await jp.getByRole('button', { name: '下載並翻譯' }).click()
+    await jp.waitForSelector('#en1 + .bt-zh')
+    await jp.waitForSelector('.bt-banner', { timeout: 5000 }).catch(() => null)
+    const jaTitle = await jp.locator('.bt-banner-title').textContent().catch(() => '')
+    check('遇到日文段落 → 跳出「日文」語言包提示條', /日文/.test(jaTitle), jaTitle)
+    await jp.getByRole('button', { name: '下載並翻譯' }).click()
+    await jp.waitForSelector('#ja1 + .bt-zh', { timeout: 5000 }).catch(() => null)
+    const jaZh = await jp.locator('#ja1 + .bt-zh').textContent().catch(() => '')
+    check('日文段落用日文→中文的本機語言包翻譯', jaZh.startsWith('本機譯文：[ja]'), jaZh)
+    check('下載日文語言包不會重新啟動（英文譯文還在、只有一份）', (await jp.locator('#en1 + .bt-zh').count()) === 1)
+    await toggle(sw, jaUrl)
+    await jp.close()
 
     console.log('\n— Claude 引擎 —')
     // 決策: 換掉 SDK client，不打真的 API；但請求參數、合併、金鑰讀取都走正式程式碼

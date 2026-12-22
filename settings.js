@@ -11,6 +11,10 @@
 
   // 價格單位：美元 / 百萬 tokens，只用來在彈窗估算當日花費
   // 注意: 價格會變，以 Anthropic 官方價目為準；fallback 到其他模型時實際費率可能不同
+  // 來源語言：'auto' 由各引擎自己判斷；指定語言時三個引擎都照這個值翻
+  // 決策: 擴充沒有環境變數，可調整的值一律放設定（storage.sync），彈窗改、內容腳本與 background 都讀同一份
+  const SOURCE_LANGS = { auto: '自動偵測', en: '英文', ja: '日文', ko: '韓文' }
+
   const CLAUDE_MODELS = {
     'claude-opus-5-5': { label: 'Opus 5.5', note: '品質最好', input: 4, output: 20 },
     'claude-haiku-5-5': { label: 'Haiku 5.5', note: '便宜、快', input: 0.1, output: 0.5 }
@@ -20,6 +24,7 @@
     // 決策: 預設本機，線上引擎都要使用者主動切換並授權
     engine: 'local',
     claudeModel: 'claude-opus-5-5',
+    sourceLang: 'auto',
     position: 'below',
     youtubeAuto: false,
     bgColor: '#8b1a1a', // 深紅
@@ -50,6 +55,7 @@
       // 資安: 只接受已知的引擎名稱，其他任何值都退回本機
       engine: ENGINES.includes(s.engine) ? s.engine : 'local',
       claudeModel: Object.hasOwn(CLAUDE_MODELS, s.claudeModel) ? s.claudeModel : DEFAULTS.claudeModel,
+      sourceLang: Object.hasOwn(SOURCE_LANGS, s.sourceLang) ? s.sourceLang : DEFAULTS.sourceLang,
       position: s.position === 'above' ? 'above' : 'below',
       youtubeAuto: s.youtubeAuto === true,
       bgColor: HEX_COLOR_RE.test(s.bgColor) ? s.bgColor.toLowerCase() : DEFAULTS.bgColor,
@@ -109,6 +115,7 @@
     DEFAULTS,
     ENGINES,
     CLAUDE_MODELS,
+    SOURCE_LANGS,
     DEFAULT_DAILY_LIMIT,
     DAILY_LIMIT_MIN,
     DAILY_LIMIT_MAX,

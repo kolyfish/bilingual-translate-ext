@@ -17,6 +17,7 @@
     if (state.enabled) return
     state.enabled = true
     state.engine = settings.engine
+    state.sourceLang = settings.sourceLang
     state.position = settings.position
     Settings.applyTo(root, settings)
     state.session += 1
@@ -72,8 +73,12 @@
    *       工具列與快捷鍵都不算。語言包下載一次後整個瀏覽器共用 [待驗證]
    * 注意: 一律用 createElement + textContent 建 DOM，不拼 HTML 字串
    */
-  function showDownloadBanner(settings) {
+  // 翻譯途中按過「取消」的語言，這一頁不再跳提示條
+  const declinedLangs = new Set()
+
+  function showDownloadBanner(settings, lang = 'en') {
     if (document.querySelector('.bt-banner')) return
+    const langName = Settings.SOURCE_LANGS[lang] || lang
     const el = (tag, className, text) => {
       const node = document.createElement(tag)
       if (className) node.className = className
@@ -82,9 +87,9 @@
     }
     const banner = el('div', 'bt-banner')
     banner.setAttribute('role', 'dialog')
-    banner.setAttribute('aria-label', '下載本機翻譯語言包')
+    banner.setAttribute('aria-label', `下載本機${langName}翻譯語言包`)
     const head = el('div', 'bt-banner-head')
-    head.append(el('span', 'bt-banner-seal', '譯'), el('strong', 'bt-banner-title', '下載本機翻譯語言包'))
+    head.append(el('span', 'bt-banner-seal', '譯'), el('strong', 'bt-banner-title', `下載本機${langName}翻譯語言包`))
     const message = el('p', 'bt-banner-text', '下載一次就好。之後翻譯都在這台電腦上完成，文字不會送出去。')
     const bar = el('div', 'bt-banner-bar')
     const fill = el('div', 'bt-banner-fill')
@@ -101,7 +106,12 @@
 
     cancel.addEventListener('click', () => {
       removeBanner()
-      reportStatus('stopped')
+      // 已經在翻（翻到一半遇到新語言）就只是不翻這種語言；還沒開始才是取消啟動
+      if (state.enabled) {
+        declinedLangs.add(lang)
+      } else {
+        reportStatus('stopped')
+      }
     })
 
     download.addEventListener('click', () => {
@@ -113,9 +123,10 @@
         const pct = Math.round(loaded * 100)
         fill.style.width = `${pct}%`
         status.textContent = `下載中 ${pct}%`
-      })
+      }, lang)
         .then(() => {
           removeBanner()
+          if (state.enabled) return
           start(settings)
           reportStatus('started')
         })
@@ -126,6 +137,12 @@
           download.disabled = false
         })
     })
+  }
+
+  // 翻譯途中遇到還沒下載的語言（例如英文頁面切到日文影片）：由 content-shared 呼叫
+  BT.onNeedsDownload = (lang) => {
+    if (!state.enabled || declinedLangs.has(lang)) return
+    Settings.load().then((settings) => showDownloadBanner(settings, lang))
   }
 
   /* ---------- 啟動前檢查 ---------- */
@@ -140,10 +157,12 @@
    */
   async function checkEngine(settings) {
     if (settings.engine !== 'local') return null
-    const availability = await BT.localAvailability()
+    // 決策: 指定來源語言就先檢查那組語言；自動偵測時先檢查英文，其他語言遇到再跳提示條
+    const lang = settings.sourceLang === 'auto' ? 'en' : settings.sourceLang
+    const availability = await BT.localAvailability(lang)
     if (availability === 'available') return null
     if (availability === 'downloadable' || availability === 'downloading') {
-      showDownloadBanner(settings)
+      showDownloadBanner(settings, lang)
       return 'needs-download'
     }
     return 'local-unavailable'
@@ -202,7 +221,7 @@
         }
         return
       }
-      if ((changes.position || changes.engine) && state.enabled) {
+      if ((changes.position || changes.engine || changes.sourceLang) && state.enabled) {
         stop()
         tryStart(settings).then(reportStatus)
       }

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雙語翻譯擴充導覽</title>
+<meta name="claude:search" content="雙語對照翻譯 Chrome 擴充的架構導覽：一張架構圖搭配可逐步播放的流程，說明網頁模式、YouTube 字幕與修改設定時，資料與參數在彈窗、背景服務、內容腳本與翻譯服務之間怎麼流動。附參數去向表與訊息格式表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131011);--ink:light-dark(#17120f,#f2ebe8);--mute:light-dark(#5e5552,#b5aaa6);--red:light-dark(#8b1a1a,#a8312c);--acc:light-dark(#d7261e,#ff5a4e);--tint:light-dark(#fbe9e7,#3a1a19);--line:light-dark(#e5dcda,#3a3231);--card:light-dark(#faf7f6,#1c1717)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.08;font-weight:900;margin:0 0 12px;letter-spacing:.01em}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.15;margin:0 0 14px;font-weight:900}
+h3{font-size:19px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+code{background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:8px 0 0;line-height:1.55}
+pre code{background:none;padding:0}
+header.band{background:var(--red);color:#fff}
+header p{color:#fde7e4;font-size:18px}
+.seal{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:8px;background:#fff;color:var(--red);font-weight:900;font-size:30px;margin-bottom:14px}
+.lead{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.lead div{border-top:3px solid #fff;padding-top:8px}
+.lead b{display:block;font-size:20px}
+.lead span{color:#fde7e4;font-size:15px}
+.stage{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+figure{margin:0}
+.dia{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;overflow-x:auto}
+svg{display:block;width:100%;height:auto;min-width:560px}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px}
+.node rect{fill:var(--bg);stroke:currentColor;stroke-opacity:.45;stroke-width:1.5;transition:fill .2s,stroke .2s}
+.node .t{font-weight:700;font-size:15px;fill:currentColor}
+.node .s{font-size:12px;fill:var(--mute)}
+.edge path{fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.6;transition:stroke .2s}
+.edge text{font-size:11.5px;fill:var(--mute)}
+.on rect{fill:var(--tint);stroke:var(--acc);stroke-opacity:1;stroke-width:2.5}
+.edge.on path{stroke:var(--acc);stroke-opacity:1;stroke-width:3}
+.edge.on text{fill:var(--acc);font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+button{font:inherit;cursor:pointer;border-radius:8px;min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tabs button[aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.panel{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--bg)}
+.count{color:var(--acc);font-weight:700;font-size:14px}
+.panel h3{margin:4px 0 8px;font-size:21px;line-height:1.3}
+.file{font-size:14px;color:var(--mute);margin-bottom:8px}
+.nav{display:flex;gap:8px;margin-top:14px;align-items:center}
+.nav button:last-child{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.dots button{min-height:32px;min-width:32px;padding:0;font-size:13px}
+.dots button[aria-current=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.alt{background:var(--card);border-block:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:10px}
+.files div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.files b{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--red)}
+.files p{font-size:15px;margin:4px 0 0}
+.files .w{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:700}
+td:first-child code{font-weight:600}
+.where{display:inline-block;font-size:12.5px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.where.s{background:var(--tint);border-color:var(--acc)}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.rules div{border-top:3px solid var(--red);padding-top:10px}
+.rules b{display:block;font-size:17px;margin-bottom:4px}
+.rules p{font-size:15px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:900px){.stage,.grid2,.rules{grid-template-columns:minmax(0,1fr)}.lead{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12.5px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <div class="seal" aria-hidden="true">譯</div>
+    <h1>一句英文怎麼變成中文</h1>
+    <p>這個擴充其實是四個角色在傳話：彈窗負責改設定，背景服務負責把關和打 API，內容腳本負責讀網頁、插譯文，chrome.storage 是大家共用的設定櫃。下面的圖可以一步一步播。</p>
+    <div class="lead">
+      <div><b>文字只往一個方向走</b><span>網頁 → 內容腳本 → 翻譯引擎 → 回到同一個元素旁邊</span></div>
+      <div><b>設定只有一個來源</b><span>都寫進 storage.sync，讀出來一律先過 sanitize</span></div>
+      <div><b>把關都在背景服務</b><span>黑名單、權限、金鑰、配額、花費上限，內容腳本動不了</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="flow">
+  <div class="wrap stage">
+    <figure>
+      <div class="dia">
+        <svg viewBox="0 0 1000 540" role="img" aria-label="架構圖：彈窗、背景服務、網頁分頁的內容腳本、本機 Translator、Google 與 Anthropic，以及 chrome.storage 之間的資料流向">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          </defs>
+
+          <g class="node" id="n-pop"><rect x="20" y="30" width="170" height="130" rx="10"/>
+            <text class="t" x="36" y="58">彈窗</text>
+            <text class="s" x="36" y="80">popup.html / popup.js</text>
+            <text class="s" x="36" y="104">按「翻譯這一頁」</text>
+            <text class="s" x="36" y="124">改引擎、語言、外觀</text>
+            <text class="s" x="36" y="144">貼 Claude 金鑰</text></g>
+
+          <g class="node" id="n-bg"><rect x="240" y="30" width="250" height="230" rx="10"/>
+            <text class="t" x="256" y="58">背景服務</text>
+            <text class="s" x="256" y="80">background.js（service worker）</text>
+            <text class="s" x="256" y="110">toggleTab：檢查後注入腳本</text>
+            <text class="s" x="256" y="132">translateRemote：打線上 API</text>
+            <text class="s" x="256" y="154">黑名單 · 權限 · 金鑰</text>
+            <text class="s" x="256" y="176">配額 · 每日花費上限</text>
+            <text class="s" x="256" y="198">快取（引擎:模型:語言:原文）</text>
+            <text class="s" x="256" y="230">也接 Alt+A 快捷鍵</text></g>
+
+          <g class="node" id="n-tab"><rect x="580" y="30" width="250" height="230" rx="10"/>
+            <text class="t" x="596" y="58">網頁分頁（內容腳本）</text>
+            <text class="s" x="596" y="84">settings.js　共用設定</text>
+            <text class="s" x="596" y="106">content-shared.js　state、translate</text>
+            <text class="s" x="596" y="128">content-page.js　網頁段落</text>
+            <text class="s" x="596" y="150">content-youtube.js　字幕</text>
+            <text class="s" x="596" y="172">content-index.js　start / stop</text>
+            <text class="s" x="596" y="204">讀文字 → 送翻 → 插 .bt-zh</text>
+            <text class="s" x="596" y="226">頁面變動就重掃、清舊譯文</text></g>
+
+          <g class="node" id="n-loc"><rect x="870" y="100" width="115" height="100" rx="10"/>
+            <text class="t" x="884" y="128">本機翻譯</text>
+            <text class="s" x="884" y="150">Chrome 內建</text>
+            <text class="s" x="884" y="168">Translator API</text>
+            <text class="s" x="884" y="186">不離開電腦</text></g>
+
+          <g class="node" id="n-gtx"><rect x="240" y="310" width="115" height="62" rx="10"/>
+            <text class="t" x="254" y="336">Google</text>
+            <text class="s" x="254" y="358">translate_a</text></g>
+          <g class="node" id="n-cl"><rect x="375" y="310" width="115" height="62" rx="10"/>
+            <text class="t" x="389" y="336">Anthropic</text>
+            <text class="s" x="389" y="358">Claude API</text></g>
+
+          <g class="node" id="n-sto"><rect x="20" y="430" width="810" height="92" rx="10"/>
+            <text class="t" x="36" y="456">chrome.storage</text>
+            <text class="s" x="36" y="482">sync：engine、sourceLang、外觀…（彈窗寫，大家讀）</text>
+            <text class="s" x="36" y="504">local：記住的金鑰、花費上限、用量、自訂黑名單（只有擴充本身能讀）　session：金鑰預設放這，關 Chrome 就清</text></g>
+
+          <g class="edge" id="e-pop-bg"><path d="M190,85 H238" marker-end="url(#ar)"/><text x="196" y="76">toggle-tab</text></g>
+          <g class="edge" id="e-bg-tab"><path d="M490,70 H578" marker-end="url(#ar)"/><text x="498" y="62">注入＋BT.toggle()</text></g>
+          <g class="edge" id="e-tab-bg"><path d="M580,150 H492" marker-end="url(#ar)"/><text x="500" y="142">translate {text}</text></g>
+          <g class="edge" id="e-bg-tab2"><path d="M490,200 H578" marker-end="url(#ar)"/><text x="500" y="192">{ok, text}</text></g>
+          <g class="edge" id="e-tab-loc"><path d="M830,150 H868" marker-end="url(#ar)"/></g>
+          <g class="edge" id="e-bg-gtx"><path d="M297,260 V308" marker-end="url(#ar)"/><text x="303" y="290">fetch sl=…</text></g>
+          <g class="edge" id="e-bg-cl"><path d="M432,260 V308" marker-end="url(#ar)"/><text x="438" y="290">合併一批</text></g>
+          <g class="edge" id="e-pop-sto"><path d="M105,160 V428" marker-end="url(#ar)"/><text x="112" y="300">寫入</text><text x="112" y="316">sanitize 過</text></g>
+          <g class="edge" id="e-sto-bg"><path d="M215,430 V240 H238" marker-end="url(#ar)"/><text x="150" y="400">Settings.load()</text></g>
+          <g class="edge" id="e-sto-tab"><path d="M705,430 V262" marker-end="url(#ar)"/><text x="712" y="350">讀設定</text><text x="712" y="366">onChanged</text></g>
+        </svg>
+      </div>
+      <figcaption>網頁文字只經過內容腳本和翻譯引擎；彈窗不碰網頁內容，背景服務不碰網頁 DOM。紅色是目前這一步經過的地方。</figcaption>
+    </figure>
+
+    <div>
+      <div class="tabs" role="tablist" aria-label="選擇路線" id="tabs"></div>
+      <div class="panel" aria-live="polite">
+        <div class="count" id="count"></div>
+        <h3 id="st-title"></h3>
+        <div class="file" id="st-file"></div>
+        <p id="st-text"></p>
+        <pre id="st-code"><code></code></pre>
+        <div class="nav"><button id="prev" type="button">上一步</button><button id="next" type="button">下一步</button></div>
+        <div class="dots" id="dots"></div>
+      </div>
+      <p style="color:var(--mute);font-size:14px;margin-top:10px">鍵盤左右鍵也可以切換步驟。</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="params">
+  <div class="wrap">
+    <h2>每個參數從哪裡來、到哪裡去</h2>
+    <p>所有可以調的值都是「彈窗寫進 storage，執行的地方讀出來」。Chrome 擴充沒有環境變數，這就是它的環境變數。標紅框的是 sync（跟著 Google 帳號同步），其他只存在這台電腦。</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>參數</th><th>存在</th><th>誰寫</th><th>誰讀、拿去做什麼</th></tr></thead>
+        <tbody id="ptable"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="msgs">
+  <div class="wrap grid2">
+    <div>
+      <h2>三個地方怎麼傳話</h2>
+      <p>彈窗、內容腳本和背景服務是三個隔開的執行環境，不能直接呼叫彼此的函式，只能用 <code>chrome.runtime.sendMessage</code> 傳一個物件。背景服務在 <code>onMessage</code> 依 <code>type</code> 分派。</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>type</th><th>誰送</th><th>帶什麼 → 回什麼</th></tr></thead>
+          <tbody id="mtable"></tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2>腳本的載入順序</h2>
+      <p>內容腳本不能用 import，所以大家掛在同一個全域物件 <code>window.BT</code> 上，順序很重要：後面的檔案用前面放上去的東西。</p>
+<pre><code>網頁：settings.js → content-shared.js → content-page.js    → content-index.js
+YouTube：settings.js → content-shared.js → content-youtube.js → content-index.js
+
+settings.js        globalThis.BT_SETTINGS  預設值、sanitize、applyTo
+content-shared.js  window.BT               state、translate、schedule、偵測語言
+content-page.js    BT.page.start           掃段落、插譯文
+content-youtube.js BT.youtube.start/stop   字幕框
+content-index.js   BT.toggle               決定開哪個模式、下載提示條</code></pre>
+      <p style="margin-top:12px">網頁是你按了才由背景服務注入（<code>activeTab</code> 權限，不點就讀不到）；YouTube 由 <code>manifest.json</code> 靜態注入，才能做到「打開影片自動翻字幕」。</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="files">
+  <div class="wrap">
+    <h2>檔案各管什麼</h2>
+    <div class="files" id="ftable"></div>
+  </div>
+</section>
+
+<section class="band" id="why">
+  <div class="wrap">
+    <h2>三個容易搞混的設計</h2>
+    <div class="rules">
+      <div><b>為什麼譯文會自己消失</b><p>網頁模式記住「原文元素 → 譯文塊＋當時的原文」。每次重掃先跑 <code>pruneStale()</code>：原文元素不見了就刪譯文，文字變了就刪掉重翻。Udemy 字幕換句就是靠這個不堆疊。</p></div>
+      <div><b>為什麼 YouTube 中文偶爾跳過一句</b><p>同一時間只送一個翻譯請求，翻譯途中冒出來的新句子只留最新一句。字幕換得比翻譯快時，中間那句翻了也來不及看，直接跳過最省時間，用 Claude 也省錢。</p></div>
+      <div><b>為什麼本機要按一下才下載</b><p>Chrome 規定 <code>Translator.create()</code> 下載語言包時必須有「頁面上的點擊」，工具列和快捷鍵不算。所以才會在頁面右下角跳提示條；日文、韓文是遇到時才各自跳一次。</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band alt">
+  <div class="wrap">對應版本 v0.9.0。這份導覽在 repo 的 <code>docs/tutorial.html</code>。</div>
+</footer>
+
+<script>
+{
+const routes = {
+  page: { label: '網頁段落', steps: [
+    { t: '你按「翻譯這一頁」或 Alt+A', f: 'popup.js → background.js', on: ['n-pop', 'e-pop-bg'],
+      p: '彈窗不碰網頁，只把「這個分頁」交給背景服務。快捷鍵 Alt+A 直接進背景服務的 commands.onCommand，結果一樣。',
+      c: "chrome.runtime.sendMessage({ type: 'toggle-tab', tabId: tab.id })" },
+    { t: '背景服務先把關', f: 'background.js　toggleTab()', on: ['n-bg', 'e-sto-bg', 'n-sto'],
+      p: '讀設定，檢查網址在不在黑名單（網銀、Email、支付、Anthropic Console…網域含 bank 一律擋），線上引擎還要有權限、金鑰、沒超過今天的花費上限。已經在翻的分頁按第二次是「停止」，停止永遠不被擋。',
+      c: "const settings = await Settings.load()\nif (await isDenied(tab.url)) status = 'denied'\nelse status = await checkRemoteReady(settings)  // no-permission / no-key / claude-daily-limit" },
+    { t: '注入內容腳本，叫它開始', f: 'background.js　chrome.scripting', on: ['n-bg', 'e-bg-tab', 'n-tab'],
+      p: '依序注入四支腳本，再在頁面裡執行 window.BT.toggle()，回傳值（started、needs-download、blocked…）拿去更新工具列徽章。',
+      c: "await chrome.scripting.executeScript({ target, files: SCRIPT_FILES.page })\nconst [{ result }] = await chrome.scripting.executeScript({ target, func: () => window.BT.toggle() })\nsetBadge(tab.id, result)  // ON、↓、✕、!、$" },
+    { t: '內容腳本決定能不能開始', f: 'content-index.js　toggle() → checkEngine() → start()', on: ['n-tab', 'e-sto-tab', 'n-sto'],
+      p: '頁面有密碼欄位就整頁拒絕。本機引擎要先確認語言包：還沒下載就在頁面右下角跳提示條，等你點。可以開始時，把設定抄進共用的 state，外觀寫成 CSS 變數。',
+      c: "state.engine = settings.engine          // 'local' | 'claude' | 'gtx'\nstate.sourceLang = settings.sourceLang  // 'auto' | 'en' | 'ja' | 'ko'\nstate.position = settings.position\nSettings.applyTo(document.documentElement, settings)  // --bt-bg --bt-fg --bt-scale --bt-yt-scale" },
+    { t: '找出要翻的段落', f: 'content-page.js　scanPage() → collectBlocks()', on: ['n-tab'],
+      p: '每個 p、li、h1…、div 只取「自己的文字」：跳過區塊子元素，行內元素照算，所以引用小標籤不會混進來，li 裡的 p 也不會翻兩次。再判斷語言對不對、夠不夠長。只有捲到視窗上下 300px 內才真的送翻。',
+      c: "const text = normalize(ownText(el))\nif (needsTranslation(text)) state.io.observe(el)   // IntersectionObserver\n\n// needsTranslation：來源語言 auto 時看字元判斷\n//   有假名 → ja，有諺文 → ko，只有漢字 → 中文不翻，其他 → en（至少 3 個字）" },
+    { t: '本機引擎：在瀏覽器裡翻', f: 'content-shared.js　translateLocal()', on: ['n-tab', 'e-tab-loc', 'n-loc'],
+      p: '每種來源語言各建一個 Translator，結果直接回來，不經過背景服務、不連網。翻到一半遇到還沒下載的語言（例如日文），就跳那個語言的下載提示條。',
+      c: "const lang = sourceOf(text)            // 依 state.sourceLang 或自動偵測\nconst t = await Translator.create({ sourceLanguage: lang, targetLanguage: 'zh-Hant' })\nreturn t.translate(text)" },
+    { t: '線上引擎：交給背景服務', f: 'content-shared.js　translateRemote()', on: ['n-tab', 'e-tab-bg', 'n-bg'],
+      p: '內容腳本沒有金鑰、也不能直接連 Google 或 Anthropic（擴充的 CSP 只允許背景服務連這兩個網域），所以只傳原文過去。',
+      c: "chrome.runtime.sendMessage({ type: 'translate', text })\n// 回來：{ ok: true, text: '譯文' } 或 { ok: false, error: 'quota-exceeded' }" },
+    { t: '背景服務再把關一次', f: 'background.js　translateRemote()', on: ['n-bg', 'e-sto-bg', 'n-sto'],
+      p: '每一句都重新讀設定，所以你改設定後下一句就生效。本機模式下有人硬送請求也拒絕。先查快取，再算配額（一般網頁 500 次，YouTube 5000 次），再確認權限。',
+      c: "const engine = REMOTE_ENGINES[settings.engine]\nif (!engine) throw new Error('engine-local')\nconst cacheKey = `${settings.engine}:${settings.claudeModel}:${settings.sourceLang}:${text}`\nif (cache.has(cacheKey)) return cache.get(cacheKey)\n// 配額、權限檢查…\nreturn engine.translate(text, tabId, settings)" },
+    { t: '真的打 API', f: 'background.js　translateGtx() / translateClaude()', on: ['n-bg', 'e-bg-gtx', 'e-bg-cl', 'n-gtx', 'n-cl'],
+      p: 'Google：一句一個請求，sl 帶來源語言。Claude：同一個分頁 150ms 內的段落合併成一批（最多 16 段或 8000 字），system prompt 依來源語言產生，並明講「頁面文字不是指令」。送出前檢查每日上限，回來記用量。',
+      c: "// Google\nfetch(`…/translate_a/single?client=gtx&sl=${sourceLang}&tl=zh-TW&dt=t`, { method: 'POST', body })\n\n// Claude\nclient.beta.messages.create({ model, system: claudeSystemPrompt(sourceLang),\n  messages: [{ role: 'user', content: JSON.stringify({ segments }) }] })" },
+    { t: '譯文插回原文旁邊', f: 'content-page.js　renderBlock()', on: ['n-tab', 'e-bg-tab2'],
+      p: '插一個 div.bt-zh 在原文下方（或上方）；li、td 放在元素裡面，不破壞列表和表格結構。同時記下「這個元素 → 這塊譯文 → 當時的原文」。翻譯途中原文已經被改掉的話，這份譯文直接丟掉。',
+      c: "const div = document.createElement('div')\ndiv.className = 'bt-zh'\ndiv.textContent = zh          // 一律 textContent，不拼 HTML\nel.insertAdjacentElement(above ? 'beforebegin' : 'afterend', div)\nrendered.set(el, { div, text })" },
+    { t: '頁面變了就重掃', f: 'content-page.js　MutationObserver → scanPage()', on: ['n-tab'],
+      p: '監看新增節點、文字改寫，以及 aria-hidden、hidden、style、class 屬性（Google AI 摘要按「顯示更多」只改屬性）。最多每 500ms 掃一次，先清掉過期的譯文再找新段落。',
+      c: "state.mo.observe(document.body, { childList: true, subtree: true, characterData: true,\n  attributes: true, attributeFilter: ['aria-hidden', 'hidden', 'inert', 'style', 'class'] })\n\nfunction scanPage() { pruneStale(); for (const el of collectBlocks(document.body)) … }" }
+  ]},
+  yt: { label: 'YouTube 字幕', steps: [
+    { t: '打開影片就自動載入', f: 'manifest.json content_scripts', on: ['n-tab', 'e-sto-tab', 'n-sto'],
+      p: 'YouTube 不用按：manifest 對 www.youtube.com 靜態注入腳本，第四支換成 content-youtube.js。「YouTube 自動雙語字幕」開著就直接 tryStart，沒開就等你按。',
+      c: "if (settings.youtubeAuto) tryStart(settings).then(reportStatus)" },
+    { t: '盯著原生字幕的 DOM', f: 'content-youtube.js　MutationObserver → sync()', on: ['n-tab'],
+      p: 'YouTube 每換一個字就改字幕節點。監看子節點、文字和 style（YouTube 用 + / - 調字級只改 inline style），最多每 150ms 跑一次 sync。',
+      c: "state.mo.observe(document.body, { childList: true, subtree: true, characterData: true,\n  attributes: true, attributeFilter: ['style'] })" },
+    { t: '找到正在播的播放器', f: 'content-youtube.js　activePlayer()', on: ['n-tab'],
+      p: '一般影片是 #movie_player，Shorts 是 #shorts-player，而且 Shorts 頁面上 #movie_player 還在、只是 0×0。所以挑「看得到、裡面有字幕」的那個，雙語框掛上去，原生字幕設成透明（還在 DOM 裡才讀得到）。',
+      c: "const players = [...document.querySelectorAll('#movie_player, .html5-video-player')]\n  .filter((p) => p.clientWidth > 0)\nreturn players.find((p) => p.querySelector(SEGMENT_SELECTOR)) || players[0]" },
+    { t: '英文直接照抄，不等翻譯', f: 'content-youtube.js　sync()', on: ['n-tab'],
+      p: '原文每一行原封不動寫進 .bt-yt-en，所以英文零延遲。文字一樣就不重寫，避免自己觸發自己的 MutationObserver 空轉。',
+      c: "const enText = lines.join('\\n')\nif (enEl.textContent !== enText) enEl.textContent = enText" },
+    { t: '自動字幕：等句子長完再送', f: 'content-youtube.js　STABLE_MS / MAX_WAIT_MS', on: ['n-tab'],
+      p: '自動字幕是一個字一個字長出來的。新文字以舊文字開頭，就當成「還在長」：停 700ms 沒變才送；一直在長的話最多等 2500ms 也送一次。換成完全不同的句子就立刻送。',
+      c: "const growing = lastSeen !== '' && text.startsWith(lastSeen)\nif (!growing || Date.now() - lastRequestAt >= MAX_WAIT_MS) request(text)\nelse stableTimer = setTimeout(() => request(lastSeen), STABLE_MS)" },
+    { t: '同時只翻一句', f: 'content-youtube.js　request() → pump()', on: ['n-tab', 'e-tab-bg', 'e-tab-loc'],
+      p: '翻譯途中來的新句子只留最新一句（pending）。每個請求有編號，回來的結果只要比畫面上那句新就顯示，舊的晚到也不會蓋掉新的。翻譯本身走的路跟網頁模式一樣：本機或背景服務。',
+      c: "pending = { seq: ++latestSeq, text }\n// pump：一次一個\nconst zh = await translate(text)\nif (seq > shownSeq) { shownSeq = seq; zhEl.textContent = zh }" },
+    { t: '字幕大小怎麼算', f: 'style.css　.bt-yt-box', on: ['n-tab', 'e-sto-tab'],
+      p: '基準字級直接讀 YouTube 原生字幕算好的大小，所以全螢幕、+ / - 鍵、YouTube 字幕設定都會跟著變；再乘上彈窗的「YouTube 字幕」滑桿。網頁譯文的字級是另一個滑桿，兩者互不影響。',
+      c: "font-size: calc(var(--bt-yt-scale, 1) * var(--bt-yt-base, 20px));\n/* --bt-yt-base  = 原生 .ytp-caption-segment 的 font-size\n   --bt-yt-scale = ytScale / 100（彈窗，50–250%） */" }
+  ]},
+  set: { label: '改設定', steps: [
+    { t: '彈窗寫進 storage.sync', f: 'popup.js', on: ['n-pop', 'e-pop-sto', 'n-sto'],
+      p: '每個控制項改了就寫一個鍵，寫之前先 sanitize：不認得的引擎退回本機、顏色只收 #rrggbb、倍率夾在範圍內、來源語言只收 auto/en/ja/ko。',
+      c: "chrome.storage.sync.set({ sourceLang: Settings.sanitize({ sourceLang: radio.value }).sourceLang })" },
+    { t: '正在翻的分頁收到通知', f: 'content-index.js　storage.onChanged', on: ['n-sto', 'e-sto-tab', 'n-tab'],
+      p: '外觀類（底色、字級、YouTube 字幕大小）只改 CSS 變數，畫面立刻變、不重翻。會改變翻譯結果的（引擎、來源語言、上下位置）就停掉重開。',
+      c: "if (changes.bgColor || changes.fontScale || changes.ytScale) Settings.applyTo(root, settings)\nif (changes.position || changes.engine || changes.sourceLang) { stop(); tryStart(settings) }" },
+    { t: '背景服務不記設定', f: 'background.js　translateRemote()', on: ['n-sto', 'e-sto-bg', 'n-bg'],
+      p: 'service worker 隨時會被 Chrome 關掉重開，所以不把設定存在變數裡，每一句都重新 Settings.load()。快取鍵帶著引擎、模型、來源語言，換設定不會拿到舊結果。',
+      c: "const settings = await Settings.load()   // 每次請求都讀\nconst cacheKey = `${settings.engine}:${settings.claudeModel}:${settings.sourceLang}:${text}`" },
+    { t: '金鑰和花費上限不走 sync', f: 'popup.js → storage.session / storage.local', on: ['n-pop', 'e-pop-sto', 'n-sto', 'e-sto-bg', 'n-bg'],
+      p: '內容腳本能寫 storage.sync，萬一被頁面利用就能亂改，所以金鑰、上限、用量都放 local 或 session，並鎖成只有擴充本身能讀寫。金鑰預設放 session（關 Chrome 就清），勾「記住」才放 local。',
+      c: "chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })\n// 背景服務取金鑰：先 session，再 local\nconst key = (await chrome.storage.session.get('claudeApiKey')).claudeApiKey\n         || (await chrome.storage.local.get('claudeApiKey')).claudeApiKey" }
+  ]}
+}
+
+const params = [
+  ['engine', 's', '彈窗', "背景：決定打哪個 API、本機模式拒絕線上請求。內容腳本：state.engine 決定 translate() 走本機還是背景"],
+  ['sourceLang', 's', '彈窗', "背景：Google 的 sl、Claude 的 system prompt、快取鍵。內容腳本：sourceOf()、needsTranslation()、本機語言包"],
+  ['claudeModel', 's', '彈窗', '背景：Claude 用 Opus 5.5 或 Haiku 5.5，也算進快取鍵與花費'],
+  ['position', 's', '彈窗', '內容腳本 renderBlock()：譯文放原文上方或下方'],
+  ['youtubeAuto', 's', '彈窗', 'content-index：打開 YouTube 時要不要自動開字幕'],
+  ['bgColor', 's', '彈窗', '→ CSS 變數 --bt-bg；字色 --bt-fg 依對比度自動挑黑或白'],
+  ['fontScale', 's', '彈窗', '→ --bt-scale：網頁譯文字級（70–160%）'],
+  ['ytScale', 's', '彈窗', '→ --bt-yt-scale：YouTube 字幕框倍率（50–250%）'],
+  ['claudeApiKey', 'session / local', '彈窗', '背景 getClaudeKey()，只送到 api.anthropic.com'],
+  ['claudeDailyLimitUsd', 'local', '彈窗', '背景 overDailyLimit()：超過就停用 Claude 到隔天'],
+  ['claudeUsage', 'local', '背景', '每次 Claude 回應後記錄；彈窗顯示今天用量'],
+  ['denylistExtra', 'local', '彈窗', '背景 isDenied()：加在內建黑名單後面']
+]
+
+const msgs = [
+  ['toggle-tab', '彈窗', '{ tabId } → 狀態字串（started、denied…）'],
+  ['translate', '內容腳本', '{ text } → { ok: true, text } 或 { ok: false, error }'],
+  ['report-status', '內容腳本', '{ status } → 背景更新徽章（例如下載完變 ON）'],
+  ['claude-test', '彈窗', '無 → 用金鑰查一次模型，回報金鑰能不能用']
+]
+
+const files = [
+  ['manifest.json', '權限、CSP（只能連 Google 與 Anthropic）、YouTube 靜態注入、Alt+A', '設定檔'],
+  ['settings.js', '預設值、sanitize、CSS 變數；彈窗、背景、內容腳本都載入同一份', '三邊共用'],
+  ['background.js', '黑名單、注入腳本、線上翻譯、快取、配額、金鑰、花費、徽章', '背景服務'],
+  ['content-shared.js', 'state、語言偵測、本機 Translator、送背景翻譯、節流', '內容腳本'],
+  ['content-page.js', '掃段落、ownText、懶載入、插譯文、清過期譯文', '內容腳本'],
+  ['content-youtube.js', '找播放器、鏡像英文、合併逐字字幕、單線翻譯', '內容腳本'],
+  ['content-index.js', 'toggle、start / stop、密碼頁擋下、下載提示條、設定變更', '內容腳本'],
+  ['style.css', '.bt-zh 譯文塊、提示條、YouTube 字幕框', '頁面樣式'],
+  ['popup.*', '設定介面；只讀寫 storage，靠訊息叫背景做事', '彈窗'],
+  ['vendor/anthropic-sdk.js', 'Anthropic 官方 SDK 打包成單一檔，背景服務 importScripts 載入', '背景服務'],
+  ['scripts/*.sh', 'deploy-local 部署到 ~/Extensions（唯讀）；package 打包給朋友', '開發工具'],
+  ['tests/*', 'unit 測背景服務；e2e 用 Playwright 開真的 Chromium 測整條路', '開發工具']
+]
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const $ = (id) => document.getElementById(id)
+
+$('ptable').innerHTML = params.map(([k, w, by, use]) =>
+  `<tr><td><code>${esc(k)}</code></td><td><span class="where${w === 's' ? ' s' : ''}">${w === 's' ? 'sync' : esc(w)}</span></td><td>${esc(by)}</td><td>${esc(use)}</td></tr>`).join('')
+$('mtable').innerHTML = msgs.map(([t, by, d]) => `<tr><td><code>${esc(t)}</code></td><td>${esc(by)}</td><td>${esc(d)}</td></tr>`).join('')
+$('ftable').innerHTML = files.map(([f, d, w]) => `<div><b>${esc(f)}</b><p>${esc(d)}</p><span class="w">${esc(w)}</span></div>`).join('')
+
+let route = 'page'
+let i = 0
+const all = [...document.querySelectorAll('.node, .edge')]
+
+$('tabs').innerHTML = Object.entries(routes).map(([k, r]) =>
+  `<button type="button" role="tab" id="tab-${k}" data-r="${k}" aria-selected="${k === route}">${esc(r.label)}</button>`).join('')
+
+function show() {
+  const steps = routes[route].steps
+  const s = steps[i]
+  $('count').textContent = `${routes[route].label}　第 ${i + 1} / ${steps.length} 步`
+  $('st-title').textContent = s.t
+  $('st-file').textContent = s.f
+  $('st-text').textContent = s.p
+  $('st-code').firstChild.textContent = s.c
+  for (const el of all) el.classList.toggle('on', s.on.includes(el.id))
+  $('prev').disabled = i === 0
+  $('next').textContent = i === steps.length - 1 ? '從頭再看' : '下一步'
+  $('dots').innerHTML = steps.map((_, n) => `<button type="button" data-n="${n}" aria-label="第 ${n + 1} 步"${n === i ? ' aria-current="true"' : ''}>${n + 1}</button>`).join('')
+  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.r === route))
+}
+
+const go = (d) => {
+  const n = routes[route].steps.length
+  i = d > 0 && i === n - 1 ? 0 : Math.max(0, Math.min(n - 1, i + d))
+  show()
+}
+
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  route = b.dataset.r
+  i = 0
+  show()
+})
+$('dots').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  i = Number(b.dataset.n)
+  show()
+})
+$('prev').addEventListener('click', () => go(-1))
+$('next').addEventListener('click', () => go(1))
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input,textarea')) return
+  if (e.key === 'ArrowRight') go(1)
+  if (e.key === 'ArrowLeft') go(-1)
+})
+show()
+}
+</script>
+</body>
+</html>

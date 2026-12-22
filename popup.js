@@ -4,7 +4,6 @@ const GTX_PERMISSION = { origins: ['https://translate.googleapis.com/*'] }
 const CLAUDE_PERMISSION = { origins: ['https://api.anthropic.com/*'] }
 // 只做基本格式檢查，擋掉貼錯東西；真正有效與否用「測試金鑰」確認
 const CLAUDE_KEY_RE = /^sk-ant-[A-Za-z0-9_-]{20,}$/
-const LANG_PAIR = { sourceLanguage: 'en', targetLanguage: 'zh-Hant' }
 // 只接受合法網域字元，避免存入奇怪的字串
 const HOSTNAME_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
 
@@ -44,8 +43,11 @@ const CLAUDE_TEST_TEXT = {
 
 const $ = (id) => document.getElementById(id)
 
+// 自動偵測時以英文語言包代表；其他語言在網頁上遇到時才會跳下載提示條
 async function refreshLocal() {
-  const availability = 'Translator' in globalThis ? await Translator.availability(LANG_PAIR) : 'unsupported'
+  const { sourceLang } = await Settings.load()
+  const pair = { sourceLanguage: sourceLang === 'auto' ? 'en' : sourceLang, targetLanguage: 'zh-Hant' }
+  const availability = 'Translator' in globalThis ? await Translator.availability(pair) : 'unsupported'
   $('local-state').textContent = LOCAL_STATE_TEXT[availability] ?? availability
 }
 
@@ -226,6 +228,12 @@ $('reset-appearance').addEventListener('click', () => {
   fillAppearance(Settings.DEFAULTS)
 })
 
+for (const radio of document.querySelectorAll('input[name="source-lang"]')) {
+  radio.addEventListener('change', () => {
+    chrome.storage.sync.set({ sourceLang: Settings.sanitize({ sourceLang: radio.value }).sourceLang }).then(refreshLocal)
+  })
+}
+
 for (const radio of document.querySelectorAll('input[name="position"]')) {
   radio.addEventListener('change', () => {
     chrome.storage.sync.set({ position: Settings.sanitize({ position: radio.value }).position })
@@ -264,6 +272,7 @@ Settings.load().then((settings) => {
   showEngine(settings.engine)
   checkRadio('claude-model', settings.claudeModel)
   checkRadio('position', settings.position)
+  checkRadio('source-lang', settings.sourceLang)
   $('youtube-auto').checked = settings.youtubeAuto
   $('yt-scale').value = settings.ytScale
   showYtScale()

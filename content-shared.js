@@ -11,7 +11,7 @@
   // 決策: Claude 由 background 把同一頁的段落合併成一次請求，併發要夠大，一批才裝得滿
   const CONCURRENCY = { gtx: 4, local: 1, claude: 16 }
   const THROTTLE_MS = 500
-  const LANG_PAIR = { sourceLanguage: 'en', targetLanguage: 'zh-Hant' }
+  const TARGET_LANGUAGE = 'zh-Hant'
   // 同一種錯誤只提示一次，避免每段都洗 console
   const warned = new Set()
 
@@ -20,6 +20,7 @@
     enabled: false,
     session: 0, // 每次 start/stop 遞增；舊的非同步任務比對不上就丟棄
     engine: 'local',
+    sourceLang: 'auto', // 來源語言設定，'auto' 用 detectSource 判斷
     position: 'below', // 網頁譯文位置：'below' | 'above'
     io: null,
     mo: null,
@@ -65,7 +66,6 @@
   /* ---------- 本機引擎：Chrome 內建 Translator API ---------- */
 
   // 整頁共用一個 translator；建立失敗就清掉，下次重試
-  let localTranslator = null
 
   /**
    * 查詢本機語言包狀態
@@ -73,9 +73,27 @@
    * Returns:
    *   Promise<string>: 'unsupported'（瀏覽器沒有這個 API）| 'unavailable' | 'downloadable' | 'downloading' | 'available'
    */
-  async function localAvailability() {
+  /**
+   * 用字元判斷來源語言
+   *
+   * 決策: 不用 LanguageDetector API：它也要下載模型、建立時一樣要使用者手勢；
+   *       這裡只需要分出日文、韓文、中文、其他（當英文），看字元集就夠準
+   * 注意: 只有漢字沒有假名的日文短句（例如「東京駅」）會被當成中文而不翻
+   */
+  function detectSource(text) {
+    if (/[\u3040-\u30ff]/.test(text)) return 'ja'
+    if (/[\uac00-\ud7af]/.test(text)) return 'ko'
+    if (/[\u4e00-\u9fff]/.test(text)) return 'zh'
+    return 'en'
+  }
+
+  const pairFor = (sourceLanguage) => ({ sourceLanguage, targetLanguage: TARGET_LANGUAGE })
+  // 每種來源語言各一個 translator（Promise），Translator API 一個實例只處理一組語言
+  const localTranslators = new Map()
+
+  async function localAvailability(lang = 'en') {
     if (!('Translator' in globalThis)) return 'unsupported'
-    return Translator.availability(LANG_PAIR)
+    return Translator.availability(pairFor(lang))
   }
 
   /**
@@ -84,26 +102,55 @@
    * 注意: 語言包還沒下載時，Translator.create() 必須在使用者點擊後呼叫（transient user activation）
    *       所以只能從頁面上的按鈕觸發，從工具列或快捷鍵觸發都不算頁面上的手勢
    */
-  function downloadLocal(onProgress) {
-    localTranslator = Translator.create({
-      ...LANG_PAIR,
+  function downloadLocal(onProgress, lang = 'en') {
+    const created = Translator.create({
+      ...pairFor(lang),
       monitor(m) {
         m.addEventListener('downloadprogress', (e) => onProgress(e.loaded))
       }
     })
-    localTranslator.catch(() => {
-      localTranslator = null
-    })
-    return localTranslator
+    localTranslators.set(lang, created)
+    created.catch(() => localTranslators.delete(lang))
+    return created
+  }
+
+  const sourceOf = (text) => (state.sourceLang === 'auto' ? detectSource(text) : state.sourceLang)
+
+  // 日韓文沒有空白分詞，looksEnglish 的「至少 3 個字」不適用；改用字數，太短的（按鈕、標籤）不翻
+  const MIN_CJK_CHARS = 6
+
+  /**
+   * 網頁模式判斷這段要不要翻
+   *
+   * 注意: 指定來源語言時，跟設定不符的段落（例如設成日文時的英文段落）不翻
+   */
+  function needsTranslation(text) {
+    const lang = sourceOf(text)
+    if (lang === 'en') return looksEnglish(text)
+    if (lang === 'zh') return false
+    return text.length >= MIN_CJK_CHARS && detectSource(text) === lang
   }
 
   async function translateLocal(text) {
+    const lang = sourceOf(text)
+    // 已經是中文就不翻
+    if (lang === 'zh') return null
     try {
-      if (!localTranslator) localTranslator = Translator.create(LANG_PAIR)
-      const translator = await localTranslator
-      return await translator.translate(text)
+      let created = localTranslators.get(lang)
+      if (!created) {
+        const availability = await localAvailability(lang)
+        if (availability !== 'available') {
+          // 決策: 這組語言還沒下載時交給 content-index 顯示下載提示條（下載需要頁面上的點擊）
+          if (availability === 'downloadable' || availability === 'downloading') BT.onNeedsDownload?.(lang)
+          else warnOnce(`local:unsupported-${lang}`)
+          return null
+        }
+        created = Translator.create(pairFor(lang))
+        localTranslators.set(lang, created)
+      }
+      return await (await created).translate(text)
     } catch (err) {
-      localTranslator = null
+      localTranslators.delete(lang)
       warnOnce(`local:${err.name}`)
       return null
     }
@@ -148,6 +195,8 @@
     state,
     normalize,
     looksEnglish,
+    detectSource,
+    needsTranslation,
     enqueue,
     translate,
     schedule,

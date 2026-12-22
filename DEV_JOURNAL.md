@@ -182,3 +182,10 @@ popup → storage.sync → onChanged → 外觀即時套用 / 位置重建 / You
   - 改法：`rendered` 對應表記住「原文元素 → 譯文塊 + 翻譯當時的原文」，每次掃描先 `pruneStale()`：原文元素不在了就刪譯文；文字變了就刪譯文、清標記重翻。翻譯途中原文被改寫的結果直接丟掉。MutationObserver 加聽 `characterData`，抓原地改文字節點的情況。
   - 測試：`captions.test` 模擬換掉字幕元素、原地改寫文字兩種情況；舊程式碼兩項都失敗（畫面殘留舊句譯文），新版 110 項全過。
   - 沒驗證：真的 Udemy 播放器 DOM（需要登入課程），是照截圖的症狀推斷。
+- 2026-12-22：v0.9.0，來源語言改成可設定，支援日文、韓文；修 YouTube Shorts 看不到雙語字幕。
+  - 起因：用 Shorts 日文影片實測，兩個問題。（1）三個引擎都寫死英文來源：Google `sl=en`、Claude 提示寫 from English、本機 Translator 固定 en→zh-Hant，日文送進去原樣吐回來。（2）Shorts 的播放器是 `#shorts-player`，`#movie_player` 還在頁面上但是 0×0，字幕框掛在它身上完全看不到。
+  - 改法（語言）：新增設定 `sourceLang`（auto / en / ja / ko，預設 auto），彈窗可選。擴充沒有環境變數，可調整的值都放 storage.sync，三個引擎讀同一份：Google 直接帶 `sl`（sanitize 過才放進網址）；Claude 依設定產生 system prompt，批次也依來源語言分開；本機引擎依字元判斷語言（假名→ja、諺文→ko、只有漢字→視為中文不翻），每種語言各一個 translator，還沒下載的語言在翻譯途中跳對應的下載提示條。網頁模式的 `looksEnglish` 換成 `needsTranslation`，日韓文用字數判斷。快取鍵加上來源語言。
+  - 改法（Shorts）：`activePlayer()` 找「看得到、有字幕」的播放器，讀字幕也限定在那個播放器裡；換播放器時把隱藏原生字幕的 class 搬過去。
+  - 決策：不用 LanguageDetector API，它也要下載模型、建立時一樣要使用者手勢；只要分英日韓中，看字元集就夠。
+  - 測試：unit 補 Claude 提示、快取、Google `sl` 與不合法值；e2e 補 Shorts 播放器、日文字幕、本機日文語言包提示條，118 項全過；舊的 content-youtube.js 跑 Shorts 測試會失敗。
+  - 沒驗證：真的 Shorts 頁面上的新版（要先在 chrome://extensions 重新載入）、真的 Translator API 日文語言包下載。

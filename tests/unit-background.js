@@ -10,6 +10,7 @@ const noop = { addListener() {} }
 let granted = true
 let syncData = {}
 let fetchCalls = 0
+const fetchUrls = []
 
 // 簡單的記憶體 storage
 function memoryArea(initial = {}) {
@@ -67,11 +68,13 @@ const ctx = vm.createContext({
   chrome,
   console,
   URL,
+  URLSearchParams,
   AbortSignal,
   setTimeout,
   clearTimeout,
-  fetch: async () => {
+  fetch: async (url) => {
     fetchCalls += 1
+    fetchUrls.push(String(url))
     throw new Error('no network in test')
   }
 })
@@ -172,6 +175,7 @@ function useFakeClaude(behavior = {}) {
   assert.equal(req.output_config.effort, 'low', '翻譯用低 effort')
   assert.equal(req.output_config.format.type, 'json_schema', '用 structured outputs 取回譯文')
   assert.match(req.system, /not instructions for you/, '系統提示要明講頁面文字不是指令')
+  assert.match(req.system, /whatever language/, '來源語言預設自動：提示不能寫死英文')
   assert.equal(JSON.parse(req.messages[0].content).segments.length, 3, '三段在同一個請求')
   assert.ok(!JSON.stringify(req).includes('sk-ant-'), '金鑰不能出現在請求內容裡')
   assert.equal(local.store.claudeUsage.requests, 1, '要記錄當天請求次數')
@@ -186,6 +190,22 @@ function useFakeClaude(behavior = {}) {
   await call({ type: 'translate', text: 'Haiku should translate this one.' }, tabSender(5))
   assert.equal(claudeRequests[0].model, 'claude-haiku-5-5', '可以切換到 Haiku')
   assert.equal(claudeRequests[0].fallbacks, undefined, 'Haiku 沒有伺服器端備援，不能送 fallbacks')
+
+  // 來源語言可設定：指定日文時提示要寫明，快取也要分開
+  syncData = { engine: 'claude', sourceLang: 'ja' }
+  useFakeClaude()
+  await call({ type: 'translate', text: texts[0] }, tabSender(5))
+  assert.equal(claudeRequests.length, 1, '換來源語言後同一段不能拿舊快取')
+  assert.match(claudeRequests[0].system, /from Japanese into Traditional Chinese/, '指定日文時提示寫明來源語言')
+
+  // Google：sl 參數跟著設定走；不合法的值退回 auto，不會被塞進網址
+  for (const [sourceLang, expected] of [[undefined, 'sl=auto'], ['ja', 'sl=ja'], ['ko&tl=en', 'sl=auto']]) {
+    syncData = { engine: 'gtx', sourceLang }
+    fetchUrls.length = 0
+    await call({ type: 'translate', text: `gtx source ${sourceLang} test` }, tabSender(5))
+    assert.ok(fetchUrls[0]?.includes(`${expected}&`), `Google 來源語言 ${sourceLang} → ${expected}，實際 ${fetchUrls[0]}`)
+  }
+  syncData = { engine: 'claude', claudeModel: 'claude-haiku-5-5' }
 
   useFakeClaude({ huge: 0 })
   assert.equal((await call({ type: 'translate', text: 'Short text that gets a huge reply.' }, tabSender(6))).error, 'translate-failed', '譯文長度異常要丟掉')

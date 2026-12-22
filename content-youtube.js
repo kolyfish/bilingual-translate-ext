@@ -14,7 +14,8 @@
   if (BT.youtube) return
   const { state, normalize, translate, schedule } = BT
 
-  const PLAYER_SELECTOR = '#movie_player'
+  // 注意: 測試頁與舊版 DOM 的 #movie_player 沒有 html5-video-player class，兩個都要列
+  const PLAYERS_SELECTOR = '#movie_player, .html5-video-player'
   const LINE_SELECTOR = '.ytp-caption-window-container .caption-visual-line'
   const SEGMENT_SELECTOR = '.ytp-caption-window-container .ytp-caption-segment'
   const HIDE_NATIVE_CLASS = 'bt-yt-hide-native'
@@ -42,6 +43,18 @@
    *       快捷鍵 + / -）。自己算的話，這些 YouTube 原本的調整方式全部失效
    * 注意: 原生字幕只是 opacity: 0，仍然有排版，所以讀得到字級
    */
+  /**
+   * 找出目前在播的播放器
+   *
+   * 決策: 以「有字幕、看得到」的播放器為準，不寫死 #movie_player
+   * 原因: Shorts 用的是 #shorts-player；#movie_player 還留在頁面上但是 0×0，
+   *       字幕框掛在它上面就完全看不到
+   */
+  function activePlayer() {
+    const players = [...document.querySelectorAll(PLAYERS_SELECTOR)].filter((p) => p.clientWidth > 0)
+    return players.find((p) => p.querySelector(SEGMENT_SELECTOR)) || players[0] || null
+  }
+
   function baseFontPx(player, seg) {
     const native = seg ? parseFloat(getComputedStyle(seg).fontSize) : NaN
     if (Number.isFinite(native) && native >= MIN_BASE_PX) return native
@@ -58,21 +71,24 @@
       zhEl.className = 'bt-yt-zh'
       box.append(enEl, zhEl)
     }
-    // YouTube 換影片時可能重建播放器，每次都確認掛載位置
-    if (box.parentElement !== player) player.appendChild(box)
+    // YouTube 換影片時可能重建播放器，Shorts 與一般影片也是不同播放器，每次都確認掛載位置
+    if (box.parentElement !== player) {
+      box.parentElement?.classList.remove(HIDE_NATIVE_CLASS)
+      player.appendChild(box)
+    }
     player.classList.add(HIDE_NATIVE_CLASS)
     // 注意: 值沒變就不要寫，寫入 style 會觸發我們自己的 MutationObserver，變成每次節流週期都空轉一次
     const base = `${Math.round(baseFontPx(player, seg) * 10) / 10}px`
     if (box.style.getPropertyValue('--bt-yt-base') !== base) box.style.setProperty('--bt-yt-base', base)
   }
 
-  function readLines() {
-    const lines = [...document.querySelectorAll(LINE_SELECTOR)]
+  function readLines(player) {
+    const lines = [...player.querySelectorAll(LINE_SELECTOR)]
       .map((l) => normalize(l.textContent))
       .filter(Boolean)
     if (lines.length > 0) return lines
     // 沒有 caption-visual-line 的舊版 DOM：整段當成一行
-    const text = normalize([...document.querySelectorAll(SEGMENT_SELECTOR)].map((s) => s.textContent).join(' '))
+    const text = normalize([...player.querySelectorAll(SEGMENT_SELECTOR)].map((s) => s.textContent).join(' '))
     return text ? [text] : []
   }
 
@@ -83,7 +99,7 @@
     box = null
     enEl = null
     zhEl = null
-    document.querySelector(PLAYER_SELECTOR)?.classList.remove(HIDE_NATIVE_CLASS)
+    document.querySelectorAll(`.${HIDE_NATIVE_CLASS}`).forEach((p) => p.classList.remove(HIDE_NATIVE_CLASS))
   }
 
   function start(session) {
@@ -131,8 +147,8 @@
     }
 
     const sync = () => {
-      const player = document.querySelector(PLAYER_SELECTOR)
-      const lines = readLines()
+      const player = activePlayer()
+      const lines = player ? readLines(player) : []
 
       if (!player || lines.length === 0) {
         if (box) box.hidden = true
@@ -142,7 +158,7 @@
         return
       }
 
-      ensureBox(player, document.querySelector(SEGMENT_SELECTOR))
+      ensureBox(player, player.querySelector(SEGMENT_SELECTOR))
       box.hidden = false
       // 英文直接鏡像 YouTube 的行，不經翻譯，所以沒有延遲
       // 注意: 文字一樣就不要重設，重設 textContent 會觸發 childList 變動，同樣會造成空轉

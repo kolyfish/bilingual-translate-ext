@@ -5,7 +5,7 @@
   const BT = window.BT
   // 注意: 每次點擊都會重新注入，已載入就不重複定義
   if (BT.page) return
-  const { DONE_ATTR, MAX_TEXT_CHARS, THROTTLE_MS, state, normalize, looksEnglish, enqueue, translate, schedule } = BT
+  const { DONE_ATTR, MAX_TEXT_CHARS, THROTTLE_MS, state, normalize, needsTranslation, enqueue, translate, schedule } = BT
 
   const BLOCK_SELECTOR = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, dd, dt, figcaption, td, th'
   // 這些子孫是獨立區塊，文字由它們自己翻，不算進父元素
@@ -29,7 +29,7 @@
    * 原因: 現代網頁常把 div 當行內小元件（Google AI 摘要的引用 chip、tooltip、icon 外框），
    *       舊邏輯讓「正文 + 行內 div」混排的段落被判成非葉節點，而 chip 本身又太短不翻，正文變成沒人翻
    * 注意: chip 文字（例如「Source +2」）因為在 div 裡被排除，不會混進譯文；
-   *       chip 自己的文字通常不到 3 個字，會被 looksEnglish 擋掉，不會冒出一個獨立譯文塊
+   *       chip 自己的文字通常不到 3 個字，會被 needsTranslation 擋掉，不會冒出一個獨立譯文塊
    */
   function ownText(el) {
     let text = ''
@@ -47,7 +47,7 @@
     return [...root.querySelectorAll(`${BLOCK_SELECTOR}, div`)].filter((el) => {
       if (el.hasAttribute(DONE_ATTR) || el.closest(SKIP_SELECTOR)) return false
       const text = normalize(ownText(el))
-      return text.length <= MAX_TEXT_CHARS && looksEnglish(text)
+      return text.length <= MAX_TEXT_CHARS && needsTranslation(text)
     })
   }
 
