@@ -7,7 +7,7 @@
   "repository": "github:kolyfish/bilingual-translate-ext",
   "scripts": {
     "test": "npm run test:unit && npm run test:e2e",
-    "test:unit": "node tests/unit-background.js",
+    "test:unit": "node tests/unit-background.js && node tests/unit-shared.js",
     "test:e2e": "node tests/e2e.js",
     "deploy": "scripts/deploy-local.sh",
     "package": "scripts/package.sh"

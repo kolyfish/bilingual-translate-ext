@@ -137,6 +137,7 @@ bilingual-translate-ext/
 ├── PRIVACY.md           # 隱私權政策（上架商店必填）
 ├── tests/
 │   ├── unit-background.js   # 黑名單、引擎限制、訊息驗證單元測試（不需任何套件）
+│   ├── unit-shared.js       # 語言判斷單元測試（不需任何套件）
 │   └── e2e.js               # Playwright + Chromium 端對端測試
 ├── README.md            # 本檔
 ├── SECURITY.md          # 威脅模型與資安規劃
@@ -253,7 +254,7 @@ npm ci --ignore-scripts && npx playwright install chromium   # 第一次
 npm test                                                      # unit + e2e
 ```
 
-**單元測試** `npm run test:unit`（黑名單、本機模式擋線上請求、訊息驗證、配額、sync 被竄改；不需要瀏覽器）
+**單元測試** `npm run test:unit`（黑名單、本機模式擋線上請求、訊息驗證、配額、sync 被竄改、語言判斷；不需要瀏覽器）
 
 **端對端測試** `npm run test:e2e`（120 項；Playwright 附的 Chromium）。PR 與 push 到 main 時 GitHub Actions 會自動跑
 

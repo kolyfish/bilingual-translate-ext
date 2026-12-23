@@ -8,7 +8,7 @@
 - **技術**：Chrome Extension Manifest V3、原生 JavaScript，沒有建置步驟，不新增執行期第三方依賴
 - **先讀**：`docs/CODEMAP.md`（程式地圖）→ `CONTRIBUTING.md`（程式規範）→ 動到資安時加讀 `SECURITY.md`
 - **安裝依賴**：`npm ci --ignore-scripts`，再跑 `npx playwright install chromium`
-- **測試**：`npm test`（unit + e2e）；只改 background 邏輯時可以先跑 `npm run test:unit`
+- **測試**：`npm test`（unit + e2e）；只改 background 或語言判斷時可以先跑 `npm run test:unit`
 - **開 PR 前**：`npm test`、`f-check .`（這裡只檢查 shell 語法），再跑 CI 的 innerHTML 檢查：`! grep -n innerHTML background.js content-*.js settings.js popup.js`
 - **新增或搬移模組後**：`f-codemap . --write`
 

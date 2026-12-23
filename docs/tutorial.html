@@ -262,7 +262,7 @@ const routes = {
       c: "state.engine = settings.engine          // 'local' | 'claude' | 'gtx'\nstate.sourceLang = settings.sourceLang  // 'auto' | 'en' | 'ja' | 'ko'\nstate.position = settings.position\nSettings.applyTo(document.documentElement, settings)  // --bt-bg --bt-fg --bt-scale --bt-yt-scale" },
     { t: '找出要翻的段落', f: 'content-page.js　scanPage() → collectBlocks()', on: ['n-tab'],
       p: '每個 p、li、h1…、div 只取「自己的文字」：跳過區塊子元素，行內元素照算，所以引用小標籤不會混進來，li 裡的 p 也不會翻兩次。再判斷語言對不對、夠不夠長。只有捲到視窗上下 300px 內才真的送翻。',
-      c: "const text = normalize(ownText(el))\nif (needsTranslation(text)) state.io.observe(el)   // IntersectionObserver\n\n// needsTranslation：來源語言 auto 時看字元判斷\n//   有假名 → ja，有諺文 → ko，只有漢字 → 中文不翻，其他 → en（至少 3 個字）" },
+      c: "const text = normalize(ownText(el))\nif (needsTranslation(text)) state.io.observe(el)   // IntersectionObserver\n\n// needsTranslation：來源語言 auto 時看字元判斷\n//   英文句子夾少量中日韓文字 → en；其餘有假名 → ja，有諺文 → ko，只有漢字 → 中文不翻，其他 → en（至少 3 個字）" },
     { t: '本機引擎：在瀏覽器裡翻', f: 'content-shared.js　translateLocal()', on: ['n-tab', 'e-tab-loc', 'n-loc'],
       p: '每種來源語言各建一個 Translator，結果直接回來，不經過背景服務、不連網。翻到一半遇到還沒下載的語言（例如日文），就跳那個語言的下載提示條。',
       c: "const lang = sourceOf(text)            // 依 state.sourceLang 或自動偵測\nconst t = await Translator.create({ sourceLanguage: lang, targetLanguage: 'zh-Hant' })\nreturn t.translate(text)" },

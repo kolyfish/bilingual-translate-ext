@@ -17,7 +17,7 @@
 | `content-index.js` | 啟停、下載提示條、密碼頁拒絕 | `toggle`、`tryStart`、`checkEngine`、`showDownloadBanner` |
 | `popup.js` | 設定彈窗與授權 | `refreshLocal`、`refreshClaude`、`refreshGtx`、`renderAppearance` |
 | `vendor/` | 官方 Anthropic SDK 打包檔，不要手改；用 `scripts/build-vendor.sh` 重建 | `anthropic-sdk.js` |
-| `tests/` | `unit-background.js` 不需瀏覽器；`e2e.js` 用 Chromium 載入擴充副本 | `buildCopy` |
+| `tests/` | `unit-background.js`、`unit-shared.js`（語言判斷）不需瀏覽器；`e2e.js` 用 Chromium 載入擴充副本 | `buildCopy` |
 
 - **訊息**：內容腳本與彈窗送 `translate`、`toggle-tab`、`report-status`、`claude-test`，都由 `background.js` 接收
 - **資料流**：點擊或 `Alt+A` → `background` 檢查並注入 → `BT.toggle` → 網頁或 YouTube 模式 → `translate`：本機引擎在內容腳本執行，線上引擎交給 `background`

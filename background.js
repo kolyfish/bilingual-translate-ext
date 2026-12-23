@@ -208,12 +208,21 @@ async function overDailyLimit() {
 }
 
 // 記錄當天用量，讓彈窗顯示估算花費；被盜刷時也比較容易發現
-async function recordClaudeUsage(model, usage) {
+// 決策: 排隊寫入。storage 沒有原子累加，多批同時完成時各自「讀出 → 加總 → 寫回」會互相覆蓋，
+//       花費少算，每日上限就擋不準
+let usageQueue = Promise.resolve()
+
+function recordClaudeUsage(model, usage) {
   const prices = Settings.CLAUDE_MODELS[model]
-  const day = await getTodayUsage()
-  day.requests += 1
-  day.costUsd += (usage.input_tokens * prices.input + usage.output_tokens * prices.output) / 1e6
-  await chrome.storage.local.set({ claudeUsage: day })
+  const write = usageQueue.then(async () => {
+    const day = await getTodayUsage()
+    day.requests += 1
+    day.costUsd += (usage.input_tokens * prices.input + usage.output_tokens * prices.output) / 1e6
+    await chrome.storage.local.set({ claudeUsage: day })
+  })
+  // 這次寫入失敗會由 write 回報給呼叫端；佇列本身要能繼續，不然之後的用量都記不到
+  usageQueue = write.catch((err) => console.error('[bilingual] 無法記錄 Claude 用量', err.name, err.message))
+  return write
 }
 
 function mapClaudeError(err) {
