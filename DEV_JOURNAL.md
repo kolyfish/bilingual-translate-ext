@@ -195,3 +195,4 @@ popup → storage.sync → onChanged → 外觀即時套用 / 位置重建 / You
 - 2026-12-23：接入 F-Team 開發流程。新增 `AGENTS.md`（`CLAUDE.md` 引入同一份）與 `docs/CODEMAP.md`，讓各家 AI agent 共用同一套規則；之後改走分支 → PR → 同一個 SHA 審查與 CI 都過才合併。
   - 決策：規則檔只留最容易出事的幾條，細節連到 `CONTRIBUTING.md` 與 `SECURITY.md`，避免同一規則維護兩份。
   - 踩坑：`f-codemap` 抓不到原生 JS 內容腳本的函式，對照表改寫在它會保留的手動區塊；新增或搬移函式時要手動更新。
+  - 獨立審查後補上：需先討論的資安變更、`TRUSTED_KEYS` 的限制、YouTube 自動啟動不經過 background 的例外。
