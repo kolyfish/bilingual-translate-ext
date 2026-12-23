@@ -13,7 +13,9 @@
   color: var(--bt-fg, #fff5f5);
   /* 決策: 中文固定用蘋方，不繼承頁面字型；英文網站的字型通常沒有中文字形，會退回很醜的預設字 */
   font-family: 'PingFang TC', 'Heiti TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
-  font-size: calc(var(--bt-scale, 0.95) * 1em);
+  /* 決策: 用 !important，因為譯文是 div，網頁常見的「.post div { font-size }」權重比 .bt-zh 高，
+     會蓋掉字級，彈窗的字級滑桿就沒有作用 */
+  font-size: calc(var(--bt-scale, 0.95) * 1em) !important;
   font-style: normal;
   font-weight: normal;
   line-height: 1.7;

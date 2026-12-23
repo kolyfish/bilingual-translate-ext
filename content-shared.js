@@ -81,9 +81,15 @@
    *
    * 決策: 不用 LanguageDetector API：它也要下載模型、建立時一樣要使用者手勢；
    *       這裡只需要分出日文、韓文、中文、其他（當英文），看字元集就夠準
+   * 決策: 拉丁單字比中日韓字元多就當英文，不能看到一個漢字就判成中文
+   * 原因: 英文文章常夾原文，例如「Tokyo (東京) is the capital…」，舊邏輯會整段不翻；
+   *       反過來，日文夾幾個英文單字時，假名與漢字的數量仍然比較多
    * 注意: 只有漢字沒有假名的日文短句（例如「東京駅」）會被當成中文而不翻
    */
   function detectSource(text) {
+    const latinWords = (text.match(/[A-Za-z\u00c0-\u024f'’]+/g) || []).length
+    const cjkChars = (text.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length
+    if (latinWords > cjkChars) return 'en'
     if (/[\u3040-\u30ff]/.test(text)) return 'ja'
     if (/[\uac00-\ud7af]/.test(text)) return 'ko'
     if (/[\u4e00-\u9fff]/.test(text)) return 'zh'

@@ -192,3 +192,9 @@ popup → storage.sync → onChanged → 外觀即時套用 / 位置重建 / You
 - 2026-12-22：v0.10.0 開源（MIT）。加 `LICENSE`、`package.json`（Playwright 改成 devDependency，`npm test` 一鍵跑）、GitHub Actions、`CONTRIBUTING.md`、issue／PR 範本、`SECURITY.md` 私下回報管道。
 - 2026-12-22：資安 R6 —「已處理段落」從頁面屬性 `data-bt-done` 改記在 `WeakSet`，網頁看不到也讀不到；e2e 檢查翻譯中整頁沒有 `data-bt-*`。
 - 2026-12-22：資安 R7 — 引擎與模型改以 `storage.local`（鎖 `TRUSTED_CONTEXTS`）為準，sync 只當內容腳本讀的副本；內容腳本竄改 sync 也切不了 background 的引擎。升級時 `onInstalled` 把舊的 sync 值搬到 local。unit／e2e 各補竄改測試，e2e 120 項全過。
+- 2026-12-23：修三個 bug（尚未升版號）。
+  - 英文段落夾一個漢字、假名或諺文就不翻或判錯語言：`detectSource` 看到一個字就下結論。改成拉丁單字比中日韓字元多就當英文。新增 `tests/unit-shared.js`。
+  - Claude 多批同時完成時每日用量少算：讀出、加總、寫回互相覆蓋，每日上限擋不準。改成排隊寫入。
+  - 網頁有 `.post div { font-size }` 這類規則時，譯文字級被蓋掉，彈窗滑桿無效。`.bt-zh` 的字級加上 `!important`。
+  - 測試：三項都先確認在舊程式上會失敗；unit 與 e2e 122 項全過。
+  - 踩坑：用量測試一開始走訊息流程，假 storage 沒有延遲、各批計時器又錯開，舊程式也會通過；改成直接並行呼叫才測得到。

@@ -261,6 +261,13 @@ function useFakeClaude(behavior = {}) {
   delete local.store.claudeDailyLimitUsd
   assert.equal((await call({ type: 'translate', text: 'A new day resets the usage.' }, tabSender(14))).ok, true, '換日後用量歸零')
 
+  // 多批同時完成：用量要累加，不能後寫的蓋掉先寫的
+  // 注意: 直接呼叫 translateClaudeBatch。走訊息流程時各批的計時器會錯開，假 storage 又沒有延遲，測不出重疊
+  delete local.store.claudeUsage
+  useFakeClaude()
+  await Promise.all(['First', 'Second', 'Third'].map((t) => ctx.translateClaudeBatch([t], S.DEFAULTS.claudeModel, 'auto')))
+  assert.equal(local.store.claudeUsage.requests, 3, '同時完成的請求都要計入每日用量')
+
   // ---------- 翻譯中的分頁一定能停止 ----------
   delete local.store.claudeApiKey
   delete session.store.claudeApiKey

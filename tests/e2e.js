@@ -70,7 +70,7 @@ const check = (name, ok, detail = '') => {
 }
 
 const PAGES = {
-  'article.test': `<!doctype html><html><body>
+  'article.test': `<!doctype html><html><head><style>.post div { font-size: 40px }</style></head><body>
     <h1 id="h1">Understanding Modern Browser Extensions Today</h1>
     <p id="p1">Browser extensions can read and modify the pages you visit every day.</p>
     <ul><li id="li1">Least privilege means asking only for what you actually need.</li></ul>
@@ -81,6 +81,8 @@ const PAGES = {
     <p id="hidden1" style="visibility:hidden">This hidden paragraph should never be translated by the tool.</p>
     <p id="aria1" aria-hidden="true">This aria hidden paragraph should also be skipped entirely here.</p>
     <p id="zero" style="font-size:0">This paragraph hides itself with a zero font size trick.</p>
+    <p id="kanji1">Tokyo (東京) is the capital and most populous city of Japan today.</p>
+    <div class="post"><p id="sized1">The page forces its own font size on every nested block element.</p></div>
     <p id="cn">這是一段中文內容，不應該被送去翻譯，因為它本來就是中文。</p>
     <pre id="code1">const value = getSomethingFromTheServer(now) and more code here</pre>
     <div style="height:4000px"></div>
@@ -232,6 +234,9 @@ async function suiteB() {
     const after = await style('#p1 + .bt-zh')
     check('改底色後不用重新翻譯即時生效', true, after.bg)
     check('淺色底自動改成深色字', after.fg === 'rgb(26, 26, 26)', after.fg)
+    await page.waitForSelector('#sized1 + .bt-zh')
+    const sized = await style('#sized1 + .bt-zh')
+    check('網頁自己的 div 字級規則蓋不掉譯文字級', sized.size === after.size, `${sized.size}px / ${after.size}px`)
     check('字級 150% 大於 95%', after.size > before.size, `${before.size}px → ${after.size}px`)
 
     await sw.evaluate(() => chrome.storage.sync.set({ bgColor: 'red;} body{display:none', fontScale: 9999 }))
@@ -245,6 +250,7 @@ async function suiteB() {
     check('visibility:hidden 段落不翻', (await page.locator('#hidden1 + .bt-zh').count()) === 0)
     check('aria-hidden 段落不翻', (await page.locator('#aria1 + .bt-zh').count()) === 0)
     check('font-size:0 的隱藏段落不翻', (await page.locator('#zero + .bt-zh').count()) === 0)
+    check('英文段落夾漢字仍然會翻', (await page.locator('#kanji1 + .bt-zh').count()) === 1)
     check('中文段落不翻', (await page.locator('#cn + .bt-zh').count()) === 0)
     check('pre/code 不翻', (await page.locator('#code1 + .bt-zh').count()) === 0)
     check('視窗外段落尚未翻譯（懶載入）', (await page.locator('#far + .bt-zh').count()) === 0)
