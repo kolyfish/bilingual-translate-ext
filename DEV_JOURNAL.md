@@ -192,3 +192,6 @@ popup → storage.sync → onChanged → 外觀即時套用 / 位置重建 / You
 - 2026-12-22：v0.10.0 開源（MIT）。加 `LICENSE`、`package.json`（Playwright 改成 devDependency，`npm test` 一鍵跑）、GitHub Actions、`CONTRIBUTING.md`、issue／PR 範本、`SECURITY.md` 私下回報管道。
 - 2026-12-22：資安 R6 —「已處理段落」從頁面屬性 `data-bt-done` 改記在 `WeakSet`，網頁看不到也讀不到；e2e 檢查翻譯中整頁沒有 `data-bt-*`。
 - 2026-12-22：資安 R7 — 引擎與模型改以 `storage.local`（鎖 `TRUSTED_CONTEXTS`）為準，sync 只當內容腳本讀的副本；內容腳本竄改 sync 也切不了 background 的引擎。升級時 `onInstalled` 把舊的 sync 值搬到 local。unit／e2e 各補竄改測試，e2e 120 項全過。
+- 2026-12-23：接入 F-Team 開發流程。新增 `AGENTS.md`（`CLAUDE.md` 引入同一份）與 `docs/CODEMAP.md`，讓各家 AI agent 共用同一套規則；之後改走分支 → PR → 同一個 SHA 審查與 CI 都過才合併。
+  - 決策：規則檔只留最容易出事的幾條，細節連到 `CONTRIBUTING.md` 與 `SECURITY.md`，避免同一規則維護兩份。
+  - 踩坑：`f-codemap` 抓不到原生 JS 內容腳本的函式，對照表改寫在它會保留的手動區塊；新增或搬移函式時要手動更新。
