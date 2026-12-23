@@ -29,7 +29,7 @@ npx playwright install chromium
 
 ```bash
 npm test            # unit + e2e
-npm run test:unit   # background 邏輯，不需要瀏覽器，幾秒跑完
+npm run test:unit   # background 邏輯與語言判斷，不需要瀏覽器，幾秒跑完
 npm run test:e2e    # Playwright 開 Chromium 載入擴充，跑完整流程
 ```
 
