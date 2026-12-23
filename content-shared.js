@@ -76,24 +76,34 @@
    * Returns:
    *   Promise<string>: 'unsupported'（瀏覽器沒有這個 API）| 'unavailable' | 'downloadable' | 'downloading' | 'available'
    */
+  // 只看出現哪種文字，不管佔多少
+  function scriptOf(text) {
+    if (/[\u3040-\u30ff]/.test(text)) return 'ja'
+    if (/[\uac00-\ud7af]/.test(text)) return 'ko'
+    if (/[\u4e00-\u9fff]/.test(text)) return 'zh'
+    return 'en'
+  }
+
+  // 只收小寫：標題裡的「The Eras Tour」是專有名詞，不代表整句是英文
+  const ENGLISH_FUNCTION_WORD = /(?:^|\s)(?:is|are|was|were|the|of|and|in|on|for|has|have|means|this|that|from|to|with|a|an)(?=\s|$)/
+
   /**
    * 用字元判斷來源語言
    *
    * 決策: 不用 LanguageDetector API：它也要下載模型、建立時一樣要使用者手勢；
    *       這裡只需要分出日文、韓文、中文、其他（當英文），看字元集就夠準
-   * 決策: 拉丁單字比中日韓字元多就當英文，不能看到一個漢字就判成中文
-   * 原因: 英文文章常夾原文，例如「Tokyo (東京) is the capital…」，舊邏輯會整段不翻；
-   *       反過來，日文夾幾個英文單字時，假名與漢字的數量仍然比較多
+   * 決策: 英文段落夾原文（例如「Tokyo (東京) is the capital…」）要判成英文，
+   *       條件是拉丁單字比中日韓字元多，而且有英文功能詞
+   * 原因: 只比數量的話，「Next.js + React + TypeScript で Web アプリ」這類堆滿產品名的標題會誤判成英文
+   * 注意: 網址會被拆成很多「單字」，計數前要先去掉
    * 注意: 只有漢字沒有假名的日文短句（例如「東京駅」）會被當成中文而不翻
    */
   function detectSource(text) {
-    const latinWords = (text.match(/[A-Za-z\u00c0-\u024f'’]+/g) || []).length
-    const cjkChars = (text.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length
-    if (latinWords > cjkChars) return 'en'
-    if (/[\u3040-\u30ff]/.test(text)) return 'ja'
-    if (/[\uac00-\ud7af]/.test(text)) return 'ko'
-    if (/[\u4e00-\u9fff]/.test(text)) return 'zh'
-    return 'en'
+    const prose = text.replace(/https?:\/\/\S+/g, ' ')
+    const latinWords = (prose.match(/[A-Za-z\u00c0-\u024f'’]+/g) || []).length
+    const cjkChars = (prose.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length
+    if (latinWords > cjkChars && ENGLISH_FUNCTION_WORD.test(prose)) return 'en'
+    return scriptOf(text)
   }
 
   const pairFor = (sourceLanguage) => ({ sourceLanguage, targetLanguage: TARGET_LANGUAGE })
@@ -137,7 +147,7 @@
     const lang = sourceOf(text)
     if (lang === 'en') return looksEnglish(text)
     if (lang === 'zh') return false
-    return text.length >= MIN_CJK_CHARS && detectSource(text) === lang
+    return text.length >= MIN_CJK_CHARS && scriptOf(text) === lang
   }
 
   async function translateLocal(text) {
