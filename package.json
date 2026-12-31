@@ -1,6 +1,6 @@
 {
   "name": "bilingual-translate-ext",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "description": "Chrome 擴充：網頁雙語對照 + YouTube 即時雙語字幕（本機 Translator API / Claude / Google）",
   "license": "MIT",

@@ -295,7 +295,7 @@ function flushClaudeBatch(tabId) {
   )
 }
 
-function translateClaude(text, tabId, model, sourceLang) {
+function translateClaude(text, tabId, model, sourceLang, live = false) {
   return new Promise((resolve, reject) => {
     let batch = claudeBatches.get(tabId)
     // 換模型或來源語言時先把舊的送出，避免一批混用兩種設定（system prompt 不同）
@@ -309,7 +309,8 @@ function translateClaude(text, tabId, model, sourceLang) {
     }
     batch.items.push({ text, resolve, reject })
     batch.chars += text.length
-    if (batch.items.length >= CLAUDE_BATCH_MAX_ITEMS || batch.chars >= CLAUDE_BATCH_MAX_CHARS) {
+    // 決策: 即時字幕不等合併，直接送；字幕端一次只送一句，等 150ms 也湊不到第二句，只是白白延遲
+    if (live || batch.items.length >= CLAUDE_BATCH_MAX_ITEMS || batch.chars >= CLAUDE_BATCH_MAX_CHARS) {
       flushClaudeBatch(tabId)
     } else if (!batch.timer) {
       batch.timer = setTimeout(() => flushClaudeBatch(tabId), CLAUDE_BATCH_MS)
@@ -317,12 +318,12 @@ function translateClaude(text, tabId, model, sourceLang) {
   })
 }
 
-// 線上引擎登錄表：每個引擎要有權限與 translate(text, tabId, settings)
+// 線上引擎登錄表：每個引擎要有權限與 translate(text, tabId, settings, live)；live = YouTube 即時字幕
 const REMOTE_ENGINES = {
   gtx: { permission: GTX_PERMISSION, translate: (text, tabId, settings) => translateGtx(text, settings.sourceLang) },
   claude: {
     permission: CLAUDE_PERMISSION,
-    translate: (text, tabId, settings) => translateClaude(text, tabId, settings.claudeModel, settings.sourceLang)
+    translate: (text, tabId, settings, live) => translateClaude(text, tabId, settings.claudeModel, settings.sourceLang, live)
   }
 }
 
@@ -454,7 +455,8 @@ async function translateRemote(text, sender) {
   requestCount.set(tabId, count)
 
   if (!(await chrome.permissions.contains(engine.permission))) throw new Error('no-permission')
-  const zh = await engine.translate(text, tabId, settings)
+  const live = URL.canParse(sender.tab?.url) && new URL(sender.tab.url).hostname === YOUTUBE_HOST
+  const zh = await engine.translate(text, tabId, settings, live)
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value)
   cache.set(cacheKey, zh)
   return zh
