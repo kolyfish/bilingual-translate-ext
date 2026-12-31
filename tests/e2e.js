@@ -447,7 +447,19 @@ async function suiteB() {
     await sw.evaluate(() => {
       REMOTE_ENGINES.gtx.translate = self.__origGtx
     })
+    // 迴歸: 中文字幕不送翻（原本 Google／Claude 會把中文改寫成怪句子）
+    const zhCallsBefore = await callCount()
+    await yt.evaluate(() => (document.querySelector('.ytp-caption-segment').textContent = '大家好，歡迎回到我的頻道，今天要聊瀏覽器安全'))
+    await yt.waitForFunction(() =>
+      document.querySelector('.bt-yt-en')?.textContent.startsWith('大家好') && document.querySelector('.bt-yt-zh')?.textContent === '')
+    check('中文字幕只顯示原文，中文行清空', true)
+    check('中文字幕不送出任何翻譯', (await callCount()) === zhCallsBefore, `多送了 ${(await callCount()) - zhCallsBefore} 次`)
+    await yt.evaluate(() => (document.querySelector('.ytp-caption-segment').textContent = '大家好 everyone，今天來聊 Chrome extension'))
+    await yt.waitForFunction(() => document.querySelector('.bt-yt-en')?.textContent.includes('Chrome extension'))
+    check('中英夾雜的中文字幕也不送翻', (await callCount()) === zhCallsBefore)
+
     await yt.evaluate(() => (document.querySelector('.ytp-caption-segment').textContent = 'Hello everyone and welcome back to the channel'))
+    await yt.waitForFunction(() => /Hello everyone/.test(document.querySelector('.bt-yt-zh')?.textContent || ''))
 
     // 模擬自動字幕：換一句後逐字長出來，每 120ms 多一個字，最後換到第二行
     const zhRect = () => yt.locator('.bt-yt-zh').evaluate((el) => el.getBoundingClientRect().bottom)

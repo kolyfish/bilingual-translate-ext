@@ -196,7 +196,12 @@
   }
 
   // 決策: 失敗回傳 null 而非拋錯，由呼叫端決定是否復原狀態
-  const translate = (text) => (state.engine === 'local' ? translateLocal(text) : translateRemote(text))
+  // 決策: 原文已經是中文就不送任何引擎，不管來源語言設成什麼
+  // 踩坑: YouTube 中文字幕原本照樣送翻；Google、Claude 會把中文「翻成中文」，改寫成怪句子，
+  //       指定來源語言（例如日文）時還會被當成日文硬翻
+  const isChinese = (text) => detectSource(text) === 'zh'
+  const translate = (text) =>
+    isChinese(text) ? Promise.resolve(null) : state.engine === 'local' ? translateLocal(text) : translateRemote(text)
 
   // 節流：固定視窗內最多執行一次。debounce 在 YouTube 持續變動時會永遠不執行
   function schedule(fn, ms) {
@@ -217,6 +222,7 @@
     needsTranslation,
     enqueue,
     translate,
+    isChinese,
     schedule,
     localAvailability,
     downloadLocal
