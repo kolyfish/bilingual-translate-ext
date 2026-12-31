@@ -12,7 +12,7 @@
   const BT = window.BT
   // 注意: manifest 靜態注入後，按 Alt+A 會再注入一次，已載入就不重複定義
   if (BT.youtube) return
-  const { state, normalize, translate, schedule } = BT
+  const { state, normalize, translate, isChinese, schedule } = BT
 
   // 注意: 測試頁與舊版 DOM 的 #movie_player 沒有 html5-video-player class，兩個都要列
   const PLAYERS_SELECTOR = '#movie_player, .html5-video-player'
@@ -141,6 +141,13 @@
       stableTimer = null
       if (text === requestedText) return
       requestedText = text
+      // 中文字幕：原文已經看得懂，清掉中文行；shownSeq 往前推，翻譯中的上一句回來也不會蓋上去
+      if (isChinese(text)) {
+        pending = null
+        shownSeq = ++latestSeq
+        if (zhEl) zhEl.textContent = ''
+        return
+      }
       lastRequestAt = Date.now()
       pending = { seq: ++latestSeq, text }
       pump()
