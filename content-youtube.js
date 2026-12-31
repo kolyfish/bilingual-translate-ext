@@ -20,11 +20,13 @@
   const SEGMENT_SELECTOR = '.ytp-caption-window-container .ytp-caption-segment'
   const HIDE_NATIVE_CLASS = 'bt-yt-hide-native'
   // 英文要跟上語音，節流比網頁模式（500ms）短很多
-  const SYNC_THROTTLE_MS = 150
+  // 決策: 2027-01 依使用者回饋調快（150 / 700 / 2500 → 50 / 350 / 1200），中文落後太多看不下去；
+  //       代價是自動字幕逐字長出來時送出次數變多（Claude 會多花一點，仍受每日上限保護）
+  const SYNC_THROTTLE_MS = 50
   // 逐字增加時，停頓這麼久才翻
-  const STABLE_MS = 700
+  const STABLE_MS = 350
   // 講者一直不停時，最多等這麼久就先翻一次，避免中文一直落後
-  const MAX_WAIT_MS = 2500
+  const MAX_WAIT_MS = 1200
 
   let box = null
   let enEl = null
